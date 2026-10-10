@@ -65,7 +65,7 @@ export function DriverHomePanel() {
     goOfflineNow,
     sendLocationNow,
     useLiveGps,
-    useDemoGps,
+    useDemoGps: startDemoGps,
     addVehicle,
   } = useDriver()
   const [vehicleForm, setVehicleForm] = useState<VehicleCreate>(emptyVehicle)
@@ -317,7 +317,7 @@ export function DriverHomePanel() {
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() => void useDemoGps().catch(() => undefined)}
+              onClick={() => void startDemoGps().catch(() => undefined)}
             >
               Use Gaborone fallback
             </Button>

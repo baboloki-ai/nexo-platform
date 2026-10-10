@@ -160,21 +160,30 @@ export function RequestRidePage() {
     form.destination_longitude,
     'Destination',
   )
+  const pickupLatitude = pickupPoint?.latitude
+  const pickupLongitude = pickupPoint?.longitude
+  const destinationLatitude = destinationPoint?.latitude
+  const destinationLongitude = destinationPoint?.longitude
 
   useEffect(() => {
-    if (!pickupPoint || !destinationPoint) {
+    if (
+      pickupLatitude == null ||
+      pickupLongitude == null ||
+      destinationLatitude == null ||
+      destinationLongitude == null
+    ) {
       setQuote(null)
       setSelectedOffer(null)
       return
     }
     let cancelled = false
     setQuoteBusy(true)
-    void quoteFare({
-      pickup_latitude: pickupPoint.latitude,
-      pickup_longitude: pickupPoint.longitude,
-      destination_latitude: destinationPoint.latitude,
-      destination_longitude: destinationPoint.longitude,
-    })
+void quoteFare({
+  pickup_latitude: pickupLatitude,
+  pickup_longitude: pickupLongitude,
+  destination_latitude: destinationLatitude,
+  destination_longitude: destinationLongitude,
+})
       .then((next) => {
         if (cancelled) return
         setQuote(next)
@@ -196,13 +205,13 @@ export function RequestRidePage() {
     return () => {
       cancelled = true
     }
-  }, [
-    pickupPoint?.latitude,
-    pickupPoint?.longitude,
-    destinationPoint?.latitude,
-    destinationPoint?.longitude,
-    setError,
-  ])
+}, [
+  pickupLatitude,
+  pickupLongitude,
+  destinationLatitude,
+  destinationLongitude,
+  setError,
+])
 
   function update<K extends keyof RideForm>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }))
