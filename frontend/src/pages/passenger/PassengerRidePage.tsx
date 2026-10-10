@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, toUserMessage } from '../../api/client'
+import { reportLostItem } from '../../api/rides'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { ConfirmAction } from '../../components/ConfirmAction'
@@ -38,6 +39,7 @@ const SWIPE_AXIS_LOCK_PX = 12
 const SWIPE_HINT_PX = 20
 const SWIPE_THRESHOLD_PX = 64
 const SWIPE_MAX_PX = 88
+
 const INTERACTIVE_SELECTOR = [
   'button',
   'a',
@@ -84,13 +86,17 @@ function SwipeableResponseCard({
   const rootRef = useRef<HTMLDivElement>(null)
   const onSwipeLeftRef = useRef(onSwipeLeft)
   const onSwipeRightRef = useRef(onSwipeRight)
+
   onSwipeLeftRef.current = onSwipeLeft
   onSwipeRightRef.current = onSwipeRight
 
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
-  const [direction, setDirection] = useState<'none' | 'select' | 'ignore'>('none')
+  const [direction, setDirection] = useState<
+    'none' | 'select' | 'ignore'
+  >('none')
   const [reducedMotion, setReducedMotion] = useState(false)
+
   const gesture = useRef({
     pointerId: null as number | null,
     startX: 0,
@@ -102,9 +108,12 @@ function SwipeableResponseCard({
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+
     const sync = () => setReducedMotion(media.matches)
+
     sync()
     media.addEventListener('change', sync)
+
     return () => media.removeEventListener('change', sync)
   }, [])
 
@@ -117,15 +126,23 @@ function SwipeableResponseCard({
 
   useEffect(() => {
     if (!disabled) return
+
     const node = rootRef.current
     const pointerId = gesture.current.pointerId
+
     gesture.current.pointerId = null
     gesture.current.axis = 'undecided'
     gesture.current.acted = true
     gesture.current.offset = 0
-    if (node && pointerId != null && node.hasPointerCapture(pointerId)) {
+
+    if (
+      node &&
+      pointerId != null &&
+      node.hasPointerCapture(pointerId)
+    ) {
       node.releasePointerCapture(pointerId)
     }
+
     setOffset(0)
     setDragging(false)
     setDirection('none')
@@ -133,11 +150,18 @@ function SwipeableResponseCard({
 
   useEffect(() => {
     const node = rootRef.current
+
     return () => {
       const pointerId = gesture.current.pointerId
+
       gesture.current.pointerId = null
       gesture.current.acted = true
-      if (node && pointerId != null && node.hasPointerCapture(pointerId)) {
+
+      if (
+        node &&
+        pointerId != null &&
+        node.hasPointerCapture(pointerId)
+      ) {
         node.releasePointerCapture(pointerId)
       }
     }
@@ -148,6 +172,7 @@ function SwipeableResponseCard({
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if (gesture.current.pointerId != null) return
     if (isInteractiveTarget(event.target)) return
+
     gesture.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -156,43 +181,79 @@ function SwipeableResponseCard({
       offset: 0,
       acted: false,
     }
+
     setDragging(false)
     setDirection('none')
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const current = gesture.current
-    if (current.pointerId !== event.pointerId || current.acted || disabled) return
+
+    if (
+      current.pointerId !== event.pointerId ||
+      current.acted ||
+      disabled
+    ) {
+      return
+    }
+
     const dx = event.clientX - current.startX
     const dy = event.clientY - current.startY
 
     if (current.axis === 'undecided') {
-      if (Math.abs(dx) < SWIPE_AXIS_LOCK_PX && Math.abs(dy) < SWIPE_AXIS_LOCK_PX) {
+      if (
+        Math.abs(dx) < SWIPE_AXIS_LOCK_PX &&
+        Math.abs(dy) < SWIPE_AXIS_LOCK_PX
+      ) {
         return
       }
+
       if (Math.abs(dy) >= Math.abs(dx)) {
         current.axis = 'vertical'
         current.pointerId = null
         return
       }
+
       current.axis = 'horizontal'
       setDragging(true)
       rootRef.current?.setPointerCapture(event.pointerId)
     }
 
     if (current.axis !== 'horizontal') return
-    if (event.cancelable) event.preventDefault()
-    const next = Math.max(-SWIPE_MAX_PX, Math.min(SWIPE_MAX_PX, dx))
+
+    if (event.cancelable) {
+      event.preventDefault()
+    }
+
+    const next = Math.max(
+      -SWIPE_MAX_PX,
+      Math.min(SWIPE_MAX_PX, dx),
+    )
+
     current.offset = next
-    if (!reducedMotion) setOffset(next)
-    setDirection(next >= SWIPE_HINT_PX ? 'select' : next <= -SWIPE_HINT_PX ? 'ignore' : 'none')
+
+    if (!reducedMotion) {
+      setOffset(next)
+    }
+
+    setDirection(
+      next >= SWIPE_HINT_PX
+        ? 'select'
+        : next <= -SWIPE_HINT_PX
+          ? 'ignore'
+          : 'none',
+    )
   }
 
   function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
     const current = gesture.current
+
     if (current.pointerId !== event.pointerId) return
+
     current.pointerId = null
+
     const node = rootRef.current
+
     if (node?.hasPointerCapture(event.pointerId)) {
       node.releasePointerCapture(event.pointerId)
     }
@@ -200,6 +261,7 @@ function SwipeableResponseCard({
     const dx = current.offset
     const axis = current.axis
     const acted = current.acted
+
     current.axis = 'undecided'
     current.offset = 0
 
@@ -214,12 +276,14 @@ function SwipeableResponseCard({
       onSwipeRightRef.current()
       return
     }
+
     if (dx <= -SWIPE_THRESHOLD_PX) {
       current.acted = true
       settle()
       onSwipeLeftRef.current()
       return
     }
+
     settle()
   }
 
@@ -248,9 +312,14 @@ function SwipeableResponseCard({
         <span className="is-select-label">Select</span>
         <span className="is-ignore-label">Ignore</span>
       </p>
+
       <article
         className="response-card"
-        style={reducedMotion ? undefined : { transform: `translate3d(${offset}px, 0, 0)` }}
+        style={
+          reducedMotion
+            ? undefined
+            : { transform: `translate3d(${offset}px, 0, 0)` }
+        }
       >
         {children}
       </article>
@@ -258,14 +327,23 @@ function SwipeableResponseCard({
   )
 }
 
-function isConfirmedSharedJoiner(ride: { shared_ride_with_id?: number | null; shared_ride_consent?: boolean | null; status: string }): boolean {
-  return ride.shared_ride_with_id != null && ride.shared_ride_consent === true && ride.status === RideStatus.ACCEPTED
+function isConfirmedSharedJoiner(ride: {
+  shared_ride_with_id?: number | null
+  shared_ride_consent?: boolean | null
+  status: string
+}): boolean {
+  return (
+    ride.shared_ride_with_id != null &&
+    ride.shared_ride_consent === true &&
+    ride.status === RideStatus.ACCEPTED
+  )
 }
 
 export function PassengerRidePage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const rideId = Number(id)
+
   const {
     rides,
     driverLocation,
@@ -279,31 +357,56 @@ export function PassengerRidePage() {
     ignoreResponse,
     setError,
   } = usePassenger()
+
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [missing, setMissing] = useState(false)
   const [increaseAmount, setIncreaseAmount] = useState<number | null>(null)
+
   const [pendingSelect, setPendingSelect] = useState<{
     responseId: number
     amount: number
     isCounter: boolean
   } | null>(null)
 
+  // Lost Item state
+  const [lostItemType, setLostItemType] = useState('')
+  const [lostItemDescription, setLostItemDescription] = useState('')
+  const [lostItemSubmitting, setLostItemSubmitting] = useState(false)
+  const [lostItemSubmitted, setLostItemSubmitted] = useState(false)
+
   const ride = rides.find((item) => item.id === rideId) ?? null
-  const activeRide = rides.find((item) => !isCompletedStatus(item.status) && !isConfirmedSharedJoiner(item)) ?? null
+
+  const activeRide =
+    rides.find(
+      (item) =>
+        !isCompletedStatus(item.status) &&
+        !isConfirmedSharedJoiner(item),
+    ) ?? null
 
   useEffect(() => {
     if (activeRide && activeRide.id !== rideId) {
-      navigate("/passenger/ride/" + activeRide.id, { replace: true })
+      navigate(`/passenger/ride/${activeRide.id}`, {
+        replace: true,
+      })
     }
   }, [activeRide, navigate, rideId])
-  const openResponses = responses.filter((item) => item.status === 'open')
+
+  const openResponses = responses.filter(
+    (item) => item.status === 'open',
+  )
 
   useEffect(() => {
     if (pendingSelect == null) return
+
     const stillOpen = responses.some(
-      (item) => item.id === pendingSelect.responseId && item.status === 'open',
+      (item) =>
+        item.id === pendingSelect.responseId &&
+        item.status === 'open',
     )
-    if (!stillOpen) setPendingSelect(null)
+
+    if (!stillOpen) {
+      setPendingSelect(null)
+    }
   }, [responses, pendingSelect])
 
   useEffect(() => {
@@ -311,25 +414,36 @@ export function PassengerRidePage() {
       setMissing(true)
       return
     }
+
     let cancelled = false
+
     void refreshTrip(rideId)
       .then(() => {
-        if (!cancelled) setMissing(false)
+        if (!cancelled) {
+          setMissing(false)
+        }
       })
       .catch((err) => {
         if (cancelled) return
-        if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+
+        if (
+          err instanceof ApiError &&
+          (err.status === 403 || err.status === 404)
+        ) {
           setMissing(true)
           return
         }
+
         setError(toUserMessage(err))
       })
+
     return () => {
       cancelled = true
     }
   }, [rideId, refreshTrip, setError])
 
   const { pickup, destination } = useRideMapPoints(ride)
+
   const driverPoint = useLiveDriverLocation(
     driverLocation
       ? {
@@ -348,12 +462,53 @@ export function PassengerRidePage() {
     }
   }
 
-  if (!Number.isInteger(rideId) || rideId <= 0 || missing) {
+  async function onReportLostItem() {
+    const itemType = lostItemType.trim()
+    const description = lostItemDescription.trim()
+
+    if (!itemType || !description) {
+      setError(
+        'Please select the item type and describe the lost item.',
+      )
+      return
+    }
+
+    setLostItemSubmitting(true)
+
+    try {
+      await reportLostItem({
+        ride_id: rideId,
+        item_type: itemType,
+        description,
+      })
+
+      setLostItemSubmitted(true)
+      setLostItemDescription('')
+      setLostItemType('')
+    } catch (err) {
+      setError(toUserMessage(err))
+    } finally {
+      setLostItemSubmitting(false)
+    }
+  }
+
+  if (
+    !Number.isInteger(rideId) ||
+    rideId <= 0 ||
+    missing
+  ) {
     return (
       <Card>
         <h2>Ride not found</h2>
-        <p className="muted">This ride is not available on your account.</p>
-        <Link to="/passenger" className="btn btn-primary">
+
+        <p className="muted">
+          This ride is not available on your account.
+        </p>
+
+        <Link
+          to="/passenger"
+          className="btn btn-primary"
+        >
           Back to dashboard
         </Link>
       </Card>
@@ -372,9 +527,22 @@ export function PassengerRidePage() {
 
   return (
     <>
-      <Card className={searching ? 'hero-card searching-card' : 'hero-card'}>
-        {searching ? <span className="searching-pulse" aria-hidden="true" /> : null}
+      <Card
+        className={
+          searching
+            ? 'hero-card searching-card'
+            : 'hero-card'
+        }
+      >
+        {searching ? (
+          <span
+            className="searching-pulse"
+            aria-hidden="true"
+          />
+        ) : null}
+
         <p className="eyebrow">NEXO</p>
+
         <h2>
           {searching
             ? 'Waiting for driver responses'
@@ -382,6 +550,7 @@ export function PassengerRidePage() {
               ? 'Trip completed'
               : rideStatusLabel(ride.status)}
         </h2>
+
         <StatusBadge status={ride.status} />
       </Card>
 
@@ -392,244 +561,372 @@ export function PassengerRidePage() {
         onError={setError}
       />
 
-        {searching ? (
-          <Card>
-            <p className="eyebrow">Your offer</p>
-            <h2>
-              {formatCurrency(
-                ride.passenger_current_offer ?? ride.proposed_fare,
-              )}
-            </h2>
-            <p className="muted">
-              Drivers can accept this amount or send a generated counter-offer.
-              You choose the driver. You can increase or keep this offer.
-              Minimum is P{MIN_PASSENGER_OFFER}. There is no maximum.
-            </p>
-            {ride.recommended_fare != null ? (
-              <p className="meta">
-                NEXO recommended {formatCurrency(ride.recommended_fare)}
-                {ride.trip_distance_km != null
-                  ? ` for an estimated ${formatKm(ride.trip_distance_km)}`
-                  : ''}
-                .
-              </p>
-            ) : null}
-            <FareOfferPicker
-              recommended={
-                ride.recommended_fare ??
-                ride.passenger_current_offer ??
-                ride.proposed_fare
-              }
-              options={[
-                ride.passenger_current_offer ?? ride.proposed_fare,
-                (ride.passenger_current_offer ?? ride.proposed_fare) + 5,
-                (ride.passenger_current_offer ?? ride.proposed_fare) + 10,
-                (ride.passenger_current_offer ?? ride.proposed_fare) + 20,
-              ].filter(
-                (amount) =>
-                  amount >=
-                  (ride.passenger_current_offer ?? ride.proposed_fare),
-              )}
-              selected={
-                increaseAmount ??
-                ride.passenger_current_offer ??
-                ride.proposed_fare
-              }
-              onChange={setIncreaseAmount}
-              disabled={busy}
-              caption={`Increase from ${formatCurrency(ride.passenger_current_offer ?? ride.proposed_fare)} or keep the current offer. Minimum is ${formatCurrency(MIN_PASSENGER_OFFER)}. There is no maximum.`}
-            />
-            <div className="btn-row wrap">
-              <Button
-                busy={busy}
-                disabled={
-                  increaseAmount == null ||
-                  increaseAmount <=
-                    (ride.passenger_current_offer ?? ride.proposed_fare)
-                }
-                onClick={() => {
-                  if (increaseAmount == null) return
-                  void increaseOffer(
-                    ride.id,
-                    increaseAmount,
-                    ride.passenger_offer_version,
-                  ).then(() => setIncreaseAmount(null))
-                }}
-              >
-                Increase offer
-              </Button>
-              <Button
-                variant="ghost"
-                busy={busy}
-                onClick={() =>
-                  void maintainOffer(ride.id, ride.passenger_offer_version)
-                }
-              >
-                Keep current offer
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+      {searching ? (
+        <Card>
+          <p className="eyebrow">Your offer</p>
 
-        {searching ? (
-          <Card>
-            <p className="eyebrow">Driver responses</p>
-            <h2>
-              {openResponses.length} open
-            </h2>
-            {openResponses.length === 0 ? (
-              <p className="muted">No drivers have responded yet.</p>
-            ) : (
-              <div className="stack">
-                <p className="muted">
-                  Compare responses and choose a driver. NEXO does not rank or
-                  auto-select.
-                </p>
-                <div className="response-compare" role="table">
-                  <div className="response-compare-row head" role="row">
-                    <span>Driver</span>
-                    <span>Response</span>
-                    <span>Fare</span>
-                    <span>Pickup ETA</span>
-                    <span>Vehicle</span>
-                  </div>
-                  {openResponses.map((item) => (
-                      <div
-                        key={`compare-${item.id}`}
-                        className="response-compare-row"
-                        role="row"
-                      >
-                        <span>{item.driver?.display_name ?? 'Driver'}</span>
-                        <span>
-                          {item.response_type === 'counter_offer'
-                            ? 'Counter'
-                            : 'Accept'}
-                        </span>
-                        <span>{formatCurrency(item.amount)}</span>
-                        <span>{formatEta(item.pickup_eta_seconds)}</span>
-                        <span>
-                          {item.driver?.vehicle
-                            ? `${item.driver.vehicle.make} ${item.driver.vehicle.model}`
-                            : '—'}
-                        </span>
-                      </div>
-                    ))}
+          <h2>
+            {formatCurrency(
+              ride.passenger_current_offer ??
+                ride.proposed_fare,
+            )}
+          </h2>
+
+          <p className="muted">
+            Drivers can accept this amount or send a
+            generated counter-offer. You choose the driver.
+            You can increase or keep this offer. Minimum is
+            P{MIN_PASSENGER_OFFER}. There is no maximum.
+          </p>
+
+          {ride.recommended_fare != null ? (
+            <p className="meta">
+              NEXO recommended{' '}
+              {formatCurrency(ride.recommended_fare)}
+
+              {ride.trip_distance_km != null
+                ? ` for an estimated ${formatKm(
+                    ride.trip_distance_km,
+                  )}`
+                : ''}
+              .
+            </p>
+          ) : null}
+
+          <FareOfferPicker
+            recommended={
+              ride.recommended_fare ??
+              ride.passenger_current_offer ??
+              ride.proposed_fare
+            }
+            options={[
+              ride.passenger_current_offer ??
+                ride.proposed_fare,
+
+              (ride.passenger_current_offer ??
+                ride.proposed_fare) + 5,
+
+              (ride.passenger_current_offer ??
+                ride.proposed_fare) + 10,
+
+              (ride.passenger_current_offer ??
+                ride.proposed_fare) + 20,
+            ].filter(
+              (amount) =>
+                amount >=
+                (ride.passenger_current_offer ??
+                  ride.proposed_fare),
+            )}
+            selected={
+              increaseAmount ??
+              ride.passenger_current_offer ??
+              ride.proposed_fare
+            }
+            onChange={setIncreaseAmount}
+            disabled={busy}
+            caption={`Increase from ${formatCurrency(
+              ride.passenger_current_offer ??
+                ride.proposed_fare,
+            )} or keep the current offer. Minimum is ${formatCurrency(
+              MIN_PASSENGER_OFFER,
+            )}. There is no maximum.`}
+          />
+
+          <div className="btn-row wrap">
+            <Button
+              busy={busy}
+              disabled={
+                increaseAmount == null ||
+                increaseAmount <=
+                  (ride.passenger_current_offer ??
+                    ride.proposed_fare)
+              }
+              onClick={() => {
+                if (increaseAmount == null) return
+
+                void increaseOffer(
+                  ride.id,
+                  increaseAmount,
+                  ride.passenger_offer_version,
+                ).then(() =>
+                  setIncreaseAmount(null),
+                )
+              }}
+            >
+              Increase offer
+            </Button>
+
+            <Button
+              variant="ghost"
+              busy={busy}
+              onClick={() =>
+                void maintainOffer(
+                  ride.id,
+                  ride.passenger_offer_version,
+                )
+              }
+            >
+              Keep current offer
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {searching ? (
+        <Card>
+          <p className="eyebrow">Driver responses</p>
+
+          <h2>{openResponses.length} open</h2>
+
+          {openResponses.length === 0 ? (
+            <p className="muted">
+              No drivers have responded yet.
+            </p>
+          ) : (
+            <div className="stack">
+              <p className="muted">
+                Compare responses and choose a driver. NEXO
+                does not rank or auto-select.
+              </p>
+
+              <div
+                className="response-compare"
+                role="table"
+              >
+                <div
+                  className="response-compare-row head"
+                  role="row"
+                >
+                  <span>Driver</span>
+                  <span>Response</span>
+                  <span>Fare</span>
+                  <span>Pickup ETA</span>
+                  <span>Vehicle</span>
                 </div>
-                <p className="muted">
-                  Swipe right to select, swipe left to ignore — or use the buttons.
-                </p>
+
                 {openResponses.map((item) => (
-                    <SwipeableResponseCard
-                      key={item.id}
-                      disabled={busy || pendingSelect != null || confirmCancel}
-                      onSwipeLeft={() => {
-                        if (busy) return
-                        void ignoreResponse(ride.id, item.id)
-                      }}
-                      onSwipeRight={() => {
-                        if (busy) return
+                  <div
+                    key={`compare-${item.id}`}
+                    className="response-compare-row"
+                    role="row"
+                  >
+                    <span>
+                      {item.driver?.display_name ??
+                        'Driver'}
+                    </span>
+
+                    <span>
+                      {item.response_type ===
+                      'counter_offer'
+                        ? 'Counter'
+                        : 'Accept'}
+                    </span>
+
+                    <span>
+                      {formatCurrency(item.amount)}
+                    </span>
+
+                    <span>
+                      {formatEta(
+                        item.pickup_eta_seconds,
+                      )}
+                    </span>
+
+                    <span>
+                      {item.driver?.vehicle
+                        ? `${item.driver.vehicle.make} ${item.driver.vehicle.model}`
+                        : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <p className="muted">
+                Swipe right to select, swipe left to
+                ignore — or use the buttons.
+              </p>
+
+              {openResponses.map((item) => (
+                <SwipeableResponseCard
+                  key={item.id}
+                  disabled={
+                    busy ||
+                    pendingSelect != null ||
+                    confirmCancel
+                  }
+                  onSwipeLeft={() => {
+                    if (busy) return
+
+                    void ignoreResponse(
+                      ride.id,
+                      item.id,
+                    )
+                  }}
+                  onSwipeRight={() => {
+                    if (busy) return
+
+                    setPendingSelect({
+                      responseId: item.id,
+                      amount: item.amount,
+                      isCounter:
+                        item.response_type ===
+                        'counter_offer',
+                    })
+                  }}
+                >
+                  <div className="section-head">
+                    <div>
+                      <p className="eyebrow">
+                        {item.response_type ===
+                        'counter_offer'
+                          ? 'Counter-offer'
+                          : 'Accepts your offer'}
+                      </p>
+
+                      <h3>
+                        {formatCurrency(item.amount)}
+                      </h3>
+                    </div>
+
+                    {item.driver ? (
+                      <p className="meta">
+                        {item.driver.display_name}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <dl className="kv-grid">
+                    <div>
+                      <dt>Pickup ETA</dt>
+                      <dd>
+                        {formatEta(
+                          item.pickup_eta_seconds,
+                        )}
+                      </dd>
+                    </div>
+
+                    <div>
+                      <dt>Pickup distance</dt>
+                      <dd>
+                        {formatKm(
+                          item.pickup_distance_km,
+                        )}
+                      </dd>
+                    </div>
+
+                    {item.driver?.vehicle ? (
+                      <div>
+                        <dt>Vehicle</dt>
+                        <dd>
+                          {item.driver.vehicle.make}{' '}
+                          {item.driver.vehicle.model}{' '}
+                          · {item.driver.vehicle.color}
+                        </dd>
+                      </div>
+                    ) : null}
+
+                    {item.driver?.vehicle ? (
+                      <div>
+                        <dt>Registration</dt>
+                        <dd className="mono">
+                          {
+                            item.driver.vehicle
+                              .registration_number
+                          }
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+
+                  {item.driver ? (
+                    <DriverIdentityCard
+                      identity={item.driver}
+                      statusLabel={
+                        item.response_type ===
+                        'counter_offer'
+                          ? 'Counter-offer'
+                          : 'Ready to accept'
+                      }
+                    />
+                  ) : null}
+
+                  <div className="btn-row wrap">
+                    <Button
+                      busy={busy}
+                      onClick={() => {
+                        if (
+                          busy ||
+                          pendingSelect != null
+                        ) {
+                          return
+                        }
+
                         setPendingSelect({
                           responseId: item.id,
                           amount: item.amount,
-                          isCounter: item.response_type === 'counter_offer',
+                          isCounter:
+                            item.response_type ===
+                            'counter_offer',
                         })
                       }}
                     >
-                      <div className="section-head">
-                        <div>
-                          <p className="eyebrow">
-                            {item.response_type === 'counter_offer'
-                              ? 'Counter-offer'
-                              : 'Accepts your offer'}
-                          </p>
-                          <h3>{formatCurrency(item.amount)}</h3>
-                        </div>
-                        {item.driver ? (
-                          <p className="meta">{item.driver.display_name}</p>
-                        ) : null}
-                      </div>
-                      <dl className="kv-grid">
-                        <div>
-                          <dt>Pickup ETA</dt>
-                          <dd>{formatEta(item.pickup_eta_seconds)}</dd>
-                        </div>
-                        <div>
-                          <dt>Pickup distance</dt>
-                          <dd>{formatKm(item.pickup_distance_km)}</dd>
-                        </div>
-                        {item.driver?.vehicle ? (
-                          <div>
-                            <dt>Vehicle</dt>
-                            <dd>
-                              {item.driver.vehicle.make} {item.driver.vehicle.model}{' '}
-                              · {item.driver.vehicle.color}
-                            </dd>
-                          </div>
-                        ) : null}
-                        {item.driver?.vehicle ? (
-                          <div>
-                            <dt>Registration</dt>
-                            <dd className="mono">
-                              {item.driver.vehicle.registration_number}
-                            </dd>
-                          </div>
-                        ) : null}
-                      </dl>
-                      {item.driver ? (
-                        <DriverIdentityCard
-                          identity={item.driver}
-                          statusLabel={
-                            item.response_type === 'counter_offer'
-                              ? 'Counter-offer'
-                              : 'Ready to accept'
-                          }
-                        />
-                      ) : null}
-                      <div className="btn-row wrap">
-                        <Button
-                          busy={busy}
-                          onClick={() => {
-                            if (busy || pendingSelect != null) return
-                            setPendingSelect({
-                              responseId: item.id,
-                              amount: item.amount,
-                              isCounter: item.response_type === 'counter_offer',
-                            })
-                          }}
-                        >
-                          {item.response_type === 'counter_offer'
-                            ? `Accept ${formatCurrency(item.amount)}`
-                            : 'Select this driver'}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void ignoreResponse(ride.id, item.id)}
-                        >
-                          Ignore
-                        </Button>
-                      </div>
-                    </SwipeableResponseCard>
-                  ))}
-              </div>
-            )}
-          </Card>
-        ) : null}
+                      {item.response_type ===
+                      'counter_offer'
+                        ? `Accept ${formatCurrency(
+                            item.amount,
+                          )}`
+                        : 'Select this driver'}
+                    </Button>
 
-        <Card>
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        void ignoreResponse(
+                          ride.id,
+                          item.id,
+                        )
+                      }
+                    >
+                      Ignore
+                    </Button>
+                  </div>
+                </SwipeableResponseCard>
+              ))}
+            </div>
+          )}
+        </Card>
+      ) : null}
+
+      <Card>
         <p className="eyebrow">Map</p>
+
         <h2>Trip</h2>
-        <MapView pickup={pickup} destination={destination} driver={driverPoint} />
+
+        <MapView
+          pickup={pickup}
+          destination={destination}
+          driver={driverPoint}
+        />
+
         <p className="map-legend">
           <span>Pickup</span>
           <span>Destination</span>
-          <span>Driver {driverPoint ? 'live' : 'waiting for location'}</span>
+          <span>
+            Driver{' '}
+            {driverPoint
+              ? 'live'
+              : 'waiting for location'}
+          </span>
         </p>
       </Card>
 
-      {(assigned || enRoute || completed) && ride.system_messages?.length ? (
+      {(assigned || enRoute || completed) &&
+      ride.system_messages?.length ? (
         <Card>
-          <SystemRideMessage messages={ride.system_messages} />
+          <SystemRideMessage
+            messages={ride.system_messages}
+          />
         </Card>
       ) : null}
 
@@ -652,23 +949,35 @@ export function PassengerRidePage() {
             statusLabel={rideStatusLabel(ride.status)}
             liveLocation={
               driverLocation
-                ? `${formatCoord(driverLocation.latitude)}, ${formatCoord(driverLocation.longitude)}`
+                ? `${formatCoord(
+                    driverLocation.latitude,
+                  )}, ${formatCoord(
+                    driverLocation.longitude,
+                  )}`
                 : null
             }
           />
-        ) : (assigned || enRoute) && ride.accepted_driver_id != null ? (
+        ) : (assigned || enRoute) &&
+          ride.accepted_driver_id != null ? (
           <div className="location-box">
             <p className="eyebrow">Driver</p>
+
             <p>Driver assigned</p>
+
             {driverLocation ? (
               <p className="mono">
-                {formatCoord(driverLocation.latitude)},{' '}
-                {formatCoord(driverLocation.longitude)}
+                {formatCoord(
+                  driverLocation.latitude,
+                )}
+                ,{' '}
+                {formatCoord(
+                  driverLocation.longitude,
+                )}
               </p>
             ) : (
               <p className="muted">
-                Driver location appears here after the assigned driver shares
-                their position.
+                Driver location appears here after the
+                assigned driver shares their position.
               </p>
             )}
           </div>
@@ -676,40 +985,183 @@ export function PassengerRidePage() {
 
         {canPassengerCancel(ride.status) ? (
           <div className="action-bar">
-            <Button variant="danger" busy={busy} onClick={() => setConfirmCancel(true)}>
+            <Button
+              variant="danger"
+              busy={busy}
+              onClick={() =>
+                setConfirmCancel(true)
+              }
+            >
               Cancel ride
             </Button>
           </div>
         ) : ride.status === RideStatus.IN_PROGRESS ? (
           <p className="muted">
-            You cannot cancel after the trip has started.
+            You cannot cancel after the trip has
+            started.
           </p>
         ) : null}
 
-        {completed || (!searching && !assigned && !enRoute) ? (
+        {completed ||
+        (!searching && !assigned && !enRoute) ? (
           <div className="btn-row wrap action-bar">
-            <Link to="/passenger" className="btn btn-primary">
+            <Link
+              to="/passenger"
+              className="btn btn-primary"
+            >
               Back to dashboard
             </Link>
-            <Link to="/passenger/history" className="btn btn-ghost">
+
+            <Link
+              to="/passenger/history"
+              className="btn btn-ghost"
+            >
               Ride history
             </Link>
           </div>
         ) : null}
       </Card>
 
+      {completed ? (
+        <Card>
+          <p className="eyebrow">Lost item</p>
+
+          <h2>Did you leave something in the vehicle?</h2>
+
+          {lostItemSubmitted ? (
+            <div className="cash-notice">
+              <p className="cash-notice-title">
+                Lost item report submitted
+              </p>
+
+              <p className="muted">
+                Your report has been sent to NEXO and the
+                driver. We will keep the report associated
+                with this trip.
+              </p>
+            </div>
+          ) : (
+            <>
+              <p className="muted">
+                Tell us what you may have left behind.
+                Please provide enough detail to help the
+                driver identify it.
+              </p>
+
+              <div className="stack">
+                <div>
+                  <label
+                    htmlFor="lost-item-type"
+                    className="field-label"
+                  >
+                    Item type
+                  </label>
+
+                  <select
+                    id="lost-item-type"
+                    className="input"
+                    value={lostItemType}
+                    onChange={(event) =>
+                      setLostItemType(
+                        event.target.value,
+                      )
+                    }
+                    disabled={lostItemSubmitting}
+                  >
+                    <option value="">
+                      Select an item
+                    </option>
+                    <option value="Phone">
+                      Phone
+                    </option>
+                    <option value="Wallet">
+                      Wallet
+                    </option>
+                    <option value="Keys">
+                      Keys
+                    </option>
+                    <option value="Bag">
+                      Bag
+                    </option>
+                    <option value="Clothing">
+                      Clothing
+                    </option>
+                    <option value="Documents">
+                      Documents
+                    </option>
+                    <option value="Electronics">
+                      Electronics
+                    </option>
+                    <option value="Other">
+                      Other
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="lost-item-description"
+                    className="field-label"
+                  >
+                    Description
+                  </label>
+
+                  <textarea
+                    id="lost-item-description"
+                    className="input"
+                    rows={4}
+                    value={lostItemDescription}
+                    onChange={(event) =>
+                      setLostItemDescription(
+                        event.target.value,
+                      )
+                    }
+                    disabled={lostItemSubmitting}
+                    placeholder="Describe the item, its colour, brand, where you think you left it, or any other useful details."
+                  />
+                </div>
+
+                <div className="btn-row wrap">
+                  <Button
+                    busy={lostItemSubmitting}
+                    disabled={
+                      !lostItemType.trim() ||
+                      !lostItemDescription.trim()
+                    }
+                    onClick={() =>
+                      void onReportLostItem()
+                    }
+                  >
+                    Report lost item
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </Card>
+      ) : null}
+
       {completed && ride.payment ? (
         <Card>
           <div className="cash-notice">
             <p className="eyebrow">Payment</p>
+
             {isCashPending(ride.payment) ? (
               <>
-                <p className="cash-notice-title">Payment pending</p>
-                <p className="muted">Awaiting driver confirmation.</p>
+                <p className="cash-notice-title">
+                  Payment pending
+                </p>
+
+                <p className="muted">
+                  Awaiting driver confirmation.
+                </p>
               </>
             ) : isPaymentPaid(ride.payment) ? (
               <p className="cash-notice-title">
-                Payment received — {formatPaymentAmount(ride.payment.amount)}
+                Payment received —{' '}
+                {formatPaymentAmount(
+                  ride.payment.amount,
+                )}
               </p>
             ) : null}
           </div>
@@ -720,25 +1172,40 @@ export function PassengerRidePage() {
         open={pendingSelect != null}
         title={
           pendingSelect?.isCounter
-            ? `Accept ${formatCurrency(pendingSelect.amount)}?`
+            ? `Accept ${formatCurrency(
+                pendingSelect.amount,
+              )}?`
             : 'Select this driver?'
         }
         body="This chooses the driver for this ride at the shown fare. Other open responses will close."
         confirmLabel={
           pendingSelect?.isCounter
-            ? `Accept ${formatCurrency(pendingSelect.amount)}`
+            ? `Accept ${formatCurrency(
+                pendingSelect.amount,
+              )}`
             : 'Select this driver'
         }
         busy={busy}
         onConfirm={() => {
-          if (pendingSelect == null || busy) return
-          const responseId = pendingSelect.responseId
-          void selectDriverResponse(ride.id, responseId).finally(() => {
+          if (pendingSelect == null || busy) {
+            return
+          }
+
+          const responseId =
+            pendingSelect.responseId
+
+          void selectDriverResponse(
+            ride.id,
+            responseId,
+          ).finally(() => {
             setPendingSelect(null)
           })
         }}
-        onCancel={() => setPendingSelect(null)}
+        onCancel={() =>
+          setPendingSelect(null)
+        }
       />
+
       <ConfirmAction
         open={confirmCancel}
         title="Cancel this ride?"
@@ -746,16 +1213,13 @@ export function PassengerRidePage() {
         confirmLabel="Cancel ride"
         danger
         busy={busy}
-        onConfirm={() => void onCancel()}
-        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() =>
+          void onCancel()
+        }
+        onCancel={() =>
+          setConfirmCancel(false)
+        }
       />
     </>
   )
 }
-
-
-
-
-
-
-

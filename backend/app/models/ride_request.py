@@ -161,6 +161,13 @@ class RideRequest(Base):
         nullable=True,
     )
 
+    cancellation_penalty = Column(
+        Numeric(10, 2),
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+
     trip_distance_km = Column(
         Numeric(8, 3),
         nullable=True,

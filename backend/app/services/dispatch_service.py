@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.models.ride_request import RideRequest
+from app.models.user import User
 from app.services.marketplace_service import MarketplaceService
 from app.services.notification_service import NotificationService
 
@@ -53,7 +54,99 @@ class DispatchService:
         db: Session,
         ride: RideRequest,
     ) -> RideRequest:
-        return DispatchService.broadcast_marketplace_request(db=db, ride=ride)
+        """
+        Send a private ride offer to the nearest eligible driver.
+
+        The driver is reserved while the offer is pending.
+        If no eligible driver is available, the ride is terminalized.
+        """
+        from datetime import datetime
+
+        from sqlalchemy import update
+
+        from app.constants.ride_offer_status import RideOfferStatus
+        from app.constants.ride_status import RideStatus
+        from app.models.ride_offer import RideOffer
+
+        if ride.status != RideStatus.PENDING:
+            return ride
+
+        drivers = MarketplaceService.eligible_drivers(db)
+
+        candidates = []
+        for driver in drivers:
+            distance_km, eta_seconds = (
+                MarketplaceService._pickup_decision_support(ride, driver)
+            )
+            if distance_km is not None:
+                candidates.append(
+                    (distance_km, eta_seconds, driver)
+                )
+
+        candidates.sort(key=lambda item: item[0])
+
+        for _, _, driver in candidates:
+            reservation = db.execute(
+                update(User)
+                .where(
+                    User.id == driver.id,
+                    User.availability_status == "available",
+                )
+                .values(availability_status="reserved")
+                .execution_options(synchronize_session=False)
+            )
+
+            if reservation.rowcount != 1:
+                continue
+
+            now = datetime.utcnow()
+
+            offer = RideOffer(
+                ride_id=ride.id,
+                driver_id=driver.id,
+                status=RideOfferStatus.PENDING,
+                offered_at=now,
+            )
+            db.add(offer)
+
+            ride_result = db.execute(
+                update(RideRequest)
+                .where(
+                    RideRequest.id == ride.id,
+                    RideRequest.status == RideStatus.PENDING,
+                    RideRequest.accepted_driver_id.is_(None),
+                )
+                .values(
+                    status=RideStatus.PENDING_DRIVER_ACCEPTANCE,
+                    accepted_driver_id=driver.id,
+                )
+                .execution_options(synchronize_session=False)
+            )
+
+            if ride_result.rowcount != 1:
+                db.rollback()
+                continue
+
+            db.commit()
+            db.refresh(ride)
+
+            NotificationService.send_ride_offer(
+                driver_id=driver.id,
+                ride_id=ride.id,
+                pickup=ride.pickup_location,
+                destination=ride.destination,
+                fare=float(
+                    ride.passenger_current_offer
+                    or ride.proposed_fare
+                ),
+            )
+
+            return ride
+
+        return DispatchService._terminalize_no_driver_available(
+            db=db,
+            ride=ride,
+        )
 
     @staticmethod
     def broadcast_marketplace_request(

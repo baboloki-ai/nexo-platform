@@ -31,7 +31,27 @@ export function createRide(payload: RideCreate): Promise<Ride> {
 export function getMyRides(): Promise<Ride[]> {
   return apiRequest<Ride[]>('/rides/my')
 }
-
+export function reportLostItem(payload: {
+  ride_id: number
+  item_type: string
+  description: string
+}): Promise<{
+  id: number
+  ride_id: number
+  passenger_id: number
+  driver_id: number
+  item_type: string
+  description: string
+  status: string
+  created_at: string
+  driver_responded_at: string | null
+  resolved_at: string | null
+}> {
+  return apiRequest(`/rides/lost-item`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
 export function updatePassengerOffer(
   rideId: number,
   payload: {

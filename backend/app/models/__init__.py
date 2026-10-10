@@ -7,6 +7,7 @@ from .password_reset_token import PasswordResetToken
 from .passenger import Passenger
 from .ride_guard_event import RideGuardEvent
 from .ride_offer import RideOffer
+from .lost_item_report import LostItemReport
 from .ride_request import RideRequest
 from .user import User
 from .vehicle import Vehicle
@@ -26,4 +27,5 @@ __all__ = [
     "User",
     "Vehicle",
     "WalletLedgerEntry",
+    "LostItemReport",
 ]
