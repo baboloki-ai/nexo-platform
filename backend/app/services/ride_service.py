@@ -24,6 +24,7 @@ from app.services.pricing_service import PricingService
 from app.services.wallet_service import WalletService
 from app.services.shared_ride_service import SharedRideService
 from app.utils.money import MIN_PASSENGER_OFFER, quantize_pula
+from decimal import Decimal
 
 _PG_UNIQUE_VIOLATION = "23505"
 
@@ -248,9 +249,9 @@ class RideService:
             .all()
         )
 
-    # ==========================================================
-    # ACCEPT RIDE
-    # ==========================================================
+        # ==========================================================
+        # ACCEPT RIDE
+        # ==========================================================
 
     @staticmethod
     def accept_ride(
@@ -258,10 +259,6 @@ class RideService:
         ride_id: int,
         current_user: User,
     ):
-        # ------------------------------------------------------
-        # Security: only drivers can accept rides
-        # ------------------------------------------------------
-
         if current_user.role != "driver":
             raise HTTPException(
                 status_code=403,
@@ -274,6 +271,23 @@ class RideService:
                 detail="Driver account is not approved.",
             )
 
+        ride = (
+            db.query(RideRequest)
+            .filter(RideRequest.id == ride_id)
+            .first()
+        )
+
+        if (
+            ride is not None
+            and ride.status == RideStatus.PENDING_DRIVER_ACCEPTANCE
+            and ride.accepted_driver_id == current_user.id
+        ):
+            return RideService.accept_ride_offer(
+                db=db,
+                ride_id=ride_id,
+                current_user=current_user,
+            )
+
         return MarketplaceService.driver_respond(
             db=db,
             ride_id=ride_id,
@@ -282,9 +296,234 @@ class RideService:
             amount=None,
         )
 
-    # ==========================================================
-    # DRIVER ARRIVING
-    # ==========================================================
+    @staticmethod
+    def accept_ride_offer(
+        db: Session,
+        ride_id: int,
+        current_user: User,
+    ):
+        if current_user.role != "driver":
+            raise HTTPException(
+                status_code=403,
+                detail="Only drivers can accept ride offers.",
+            )
+
+        if current_user.verification_status != "approved":
+            raise HTTPException(
+                status_code=403,
+                detail="Driver account is not approved.",
+            )
+
+        now = datetime.utcnow()
+
+        offer = (
+            db.query(RideOffer)
+            .filter(
+                RideOffer.ride_id == ride_id,
+                RideOffer.driver_id == current_user.id,
+                RideOffer.status == RideOfferStatus.PENDING,
+            )
+            .first()
+        )
+
+        if offer is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ride offer not found or no longer available.",
+            )
+
+        ride_result = db.execute(
+            update(RideRequest)
+            .where(
+                RideRequest.id == ride_id,
+                RideRequest.status == RideStatus.PENDING_DRIVER_ACCEPTANCE,
+                RideRequest.accepted_driver_id == current_user.id,
+            )
+            .values(
+                status=RideStatus.ACCEPTED,
+                agreed_fare=RideRequest.proposed_fare,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+        if ride_result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Ride offer is no longer available.",
+            )
+
+        offer_result = db.execute(
+            update(RideOffer)
+            .where(
+                RideOffer.id == offer.id,
+                RideOffer.driver_id == current_user.id,
+                RideOffer.status == RideOfferStatus.PENDING,
+            )
+            .values(
+                status=RideOfferStatus.ACCEPTED,
+                responded_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+        if offer_result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Ride offer is no longer available.",
+            )
+
+        driver_result = db.execute(
+            update(User)
+            .where(
+                User.id == current_user.id,
+                User.availability_status == "reserved",
+            )
+            .values(
+                availability_status="busy",
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+        if driver_result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Driver is no longer reserved for this ride.",
+            )
+
+        db.commit()
+        db.refresh(offer)
+
+        ride = db.get(RideRequest, ride_id)
+
+        if ride is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ride not found.",
+            )
+
+        return ride
+
+
+    @staticmethod
+    def skip_ride_offer(
+        db: Session,
+        ride_id: int,
+        current_user: User,
+    ):
+        if current_user.role != "driver":
+            raise HTTPException(
+                status_code=403,
+                detail="Only drivers can skip ride offers.",
+            )
+
+        if current_user.verification_status != "approved":
+            raise HTTPException(
+                status_code=403,
+                detail="Driver account is not approved.",
+            )
+
+        now = datetime.utcnow()
+
+        offer = (
+            db.query(RideOffer)
+            .filter(
+                RideOffer.ride_id == ride_id,
+                RideOffer.driver_id == current_user.id,
+                RideOffer.status == RideOfferStatus.PENDING,
+            )
+            .first()
+        )
+
+        if offer is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ride offer not found or no longer available.",
+            )
+
+        offer_result = db.execute(
+            update(RideOffer)
+            .where(
+                RideOffer.id == offer.id,
+                RideOffer.driver_id == current_user.id,
+                RideOffer.status == RideOfferStatus.PENDING,
+            )
+            .values(
+                status=RideOfferStatus.REJECTED,
+                responded_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+        if offer_result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Ride offer is no longer available.",
+            )
+
+        ride_result = db.execute(
+            update(RideRequest)
+            .where(
+                RideRequest.id == ride_id,
+                RideRequest.status == RideStatus.PENDING_DRIVER_ACCEPTANCE,
+                RideRequest.accepted_driver_id == current_user.id,
+            )
+            .values(
+                status=RideStatus.PENDING,
+                accepted_driver_id=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+        if ride_result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Ride offer is no longer available.",
+            )
+
+        driver_result = db.execute(
+            update(User)
+            .where(
+                User.id == current_user.id,
+                User.availability_status == "reserved",
+            )
+            .values(
+                availability_status="available",
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+        if driver_result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Driver is no longer reserved for this ride.",
+            )
+
+        db.commit()
+
+        ride = db.get(RideRequest, ride_id)
+
+        if ride is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ride not found.",
+            )
+
+        if ride.status == RideStatus.PENDING:
+            ride = DispatchService.assign_driver(
+                db=db,
+                ride=ride,
+            )
+
+        return ride
+
+
+    _CANNOT_CANCEL = "Ride cannot be cancelled in its current state."
 
     @staticmethod
     def arrive_at_pickup(
@@ -349,10 +588,6 @@ class RideService:
 
         return ride
 
-    # ==========================================================
-    # DRIVER ARRIVED
-    # ==========================================================
-
     @staticmethod
     def driver_arrived(
         db: Session,
@@ -415,10 +650,6 @@ class RideService:
         )
 
         return ride
-
-    # ==========================================================
-    # START RIDE
-    # ==========================================================
 
     @staticmethod
     def start_ride(
@@ -488,10 +719,6 @@ class RideService:
         )
 
         return ride
-
-    # ==========================================================
-    # COMPLETE RIDE
-    # ==========================================================
 
     @staticmethod
     def complete_ride(
@@ -592,14 +819,6 @@ class RideService:
 
         return ride
 
-    # ==========================================================
-    # CANCEL RIDE (PILOT)
-    # Passenger: pending marketplace through arrived, not after start.
-    # Assigned driver: accepted through arrived, not after start.
-    # No fees, no refunds, no commission.
-    # ==========================================================
-
-    _CANNOT_CANCEL = "Ride cannot be cancelled in its current state."
 
     @staticmethod
     def cancel_ride(
@@ -820,7 +1039,7 @@ class RideService:
             )
 
         if assigned_driver_id is not None:
-            # reserved → available; offline (or any other status) unchanged
+            # reserved ΓåÆ available; offline (or any other status) unchanged
             db.execute(
                 update(User)
                 .where(
@@ -858,7 +1077,19 @@ class RideService:
                 RideRequest.accepted_driver_id == assigned_driver_id,
                 RideRequest.status.in_(RideStatus.DRIVER_CANCELLABLE),
             )
-            .values(status=cancelled_status)
+            .values(
+                status=cancelled_status,
+                cancellation_penalty=(
+                    quantize_pula(
+                        quantize_pula(ride.agreed_fare) * Decimal("0.10")
+                    )
+                    if cancelled_status == RideStatus.CANCELLED_BY_DRIVER
+                    and ride.agreed_fare is not None
+                    else Decimal("0.00")
+                    if cancelled_status == RideStatus.CANCELLED_BY_PASSENGER
+                    else ride.cancellation_penalty
+                ),
+            )
             .execution_options(synchronize_session=False)
         )
 

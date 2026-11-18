@@ -3,6 +3,9 @@ from sqlalchemy.orm import Session
 from app.services.shared_ride_service import SharedRideService
 from app.database.dependencies import get_db
 from app.models.ride_request import RideRequest
+from app.constants.ride_status import RideStatus
+from app.schemas.lost_item import LostItemReportCreate, LostItemReportResponse
+from app.services.lost_item_service import LostItemService
 from app.models.user import User
 from app.schemas.ride_request import (
     CounterOfferOptionsResponse,
@@ -144,7 +147,22 @@ def consent_to_shared_ride(
         ),
     )
 
-
+@router.post(
+    "/lost-item",
+    response_model=LostItemReportResponse,
+)
+def report_lost_item(
+    payload: LostItemReportCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return LostItemService.create_report(
+        db=db,
+        current_user=current_user,
+        ride_id=payload.ride_id,
+        item_type=payload.item_type,
+        description=payload.description,
+    )
 @router.get("/my", response_model=list[RideRequestResponse])
 def get_my_rides(
     db: Session = Depends(get_db),
@@ -197,6 +215,26 @@ def reject_ride(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    assigned_ride = (
+        db.query(RideRequest)
+        .filter(RideRequest.id == ride_id)
+        .first()
+    )
+
+    if (
+        assigned_ride is not None
+        and assigned_ride.status == RideStatus.PENDING_DRIVER_ACCEPTANCE
+        and assigned_ride.accepted_driver_id == current_user.id
+    ):
+        return DriverIdentityService.serialize_ride(
+            db,
+            RideService.skip_ride_offer(
+                db=db,
+                ride_id=ride_id,
+                current_user=current_user,
+            ),
+        )
+
     ride = DriverService.reject_ride(
         db=db,
         ride_id=ride_id,
