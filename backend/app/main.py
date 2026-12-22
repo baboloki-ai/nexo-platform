@@ -12,6 +12,7 @@ from app.routers import driver
 from app.routers import driver_push
 from app.routers import internal
 from app.routers import passenger
+from app.routers import passenger_push
 from app.routers import payment
 from app.routers import ride_request
 from app.routers import trip
@@ -137,6 +138,7 @@ app.include_router(user.router)
 app.include_router(driver.router)
 app.include_router(driver_push.router)
 app.include_router(passenger.router)
+app.include_router(passenger_push.router)
 app.include_router(vehicle.router)
 app.include_router(ride_request.router)
 app.include_router(trip.router)
