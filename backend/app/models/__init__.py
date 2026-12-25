@@ -5,6 +5,7 @@ from .negotiation_event import NegotiationEvent
 from .payment import Payment
 from .password_reset_token import PasswordResetToken
 from .passenger import Passenger
+from .passenger_push_subscription import PassengerPushSubscription
 from .ride_guard_event import RideGuardEvent
 from .ride_offer import RideOffer
 from .ride_request import RideRequest
@@ -20,6 +21,7 @@ __all__ = [
     "Payment",
     "PasswordResetToken",
     "Passenger",
+    "PassengerPushSubscription",
     "RideGuardEvent",
     "RideOffer",
     "RideRequest",
