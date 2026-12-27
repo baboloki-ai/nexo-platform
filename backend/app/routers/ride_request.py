@@ -65,7 +65,8 @@ def create_ride_request(
             destination=ride.destination,
             destination_latitude=ride.destination_latitude,
             destination_longitude=ride.destination_longitude,
-            proposed_fare=ride.proposed_fare
+            proposed_fare=ride.proposed_fare,
+            payment_method=ride.payment_method,
         ),
     )
 

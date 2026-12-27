@@ -17,6 +17,7 @@ export default defineConfig({
       '/users': httpProxy,
       '/passengers': httpProxy,
       '/drivers': httpProxy,
+      '/admin/': httpProxy,
       '/vehicles': httpProxy,
       '/rides': httpProxy,
       '/trips': httpProxy,

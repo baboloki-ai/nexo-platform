@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
 import { LoadingState } from '../../components/LoadingState'
 import { StatusBadge } from '../../components/StatusBadge'
-import { usePassenger } from '../../passenger/PassengerContext'
+import { usePassenger } from '../../passenger/usePassenger'
 import { isHistoricalRide } from '../../types/ride'
 import { paymentHistoryLabel } from '../../types/payment'
 import { formatCurrency, formatPlace, formatWhen } from '../../utils/format'
@@ -71,3 +71,4 @@ export function PassengerHistoryPage() {
     </Card>
   )
 }
+

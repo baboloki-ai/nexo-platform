@@ -1,17 +1,19 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 
 function dashboardPath(role: string): string {
-  return role === 'driver' ? '/driver' : '/passenger'
+  if (role === 'admin') return '/admin'
+  if (role === 'driver') return '/driver'
+  return '/passenger'
 }
 
 export function RequireAuth({
   role,
   children,
 }: {
-  role: 'passenger' | 'driver'
+  role: 'passenger' | 'driver' | 'admin'
   children: ReactNode
 }) {
   const { user } = useAuth()

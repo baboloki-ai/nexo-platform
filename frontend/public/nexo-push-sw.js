@@ -1,4 +1,4 @@
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting()
 })
 
@@ -52,3 +52,4 @@ self.addEventListener('notificationclick', (event) => {
       }),
   )
 })
+

@@ -7,7 +7,7 @@ import { LoadingState } from '../../components/LoadingState'
 import { MapView } from '../../maps/MapView'
 import type { MapPoint } from '../../maps/types'
 import type { DriverDemand } from '../../types/marketplace'
-import { useDriver } from '../../driver/DriverContext'
+import { useDriver } from '../../driver/useDriver'
 
 export function DriverDemandPage() {
   const { setError } = useDriver()
@@ -85,3 +85,4 @@ export function DriverDemandPage() {
     </>
   )
 }
+

@@ -4,7 +4,13 @@ from __future__ import annotations
 import threading
 from decimal import Decimal
 from typing import Any
-
+from app.constants.payment import (
+    PaymentMethod,
+    PaymentProviderName,
+    PaymentStatus,
+    SettlementStatus,
+)
+from app.models.payment import Payment
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
@@ -590,3 +596,100 @@ def test_driver_cannot_have_more_than_one_accepted_next_ride(
         .all()
     )
     assert [row.id for row in next_rows] == [first["id"]]
+def test_unconfirmed_cash_blocks_next_ride_until_confirmed(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+    driver_user: User,
+):
+    # 1. Establish the current in-progress ride first.
+    advance_to_in_progress(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        driver_user.id,
+    )
+
+    # 2. Create a separate passenger for the completed cash ride.
+    _user, passenger, _headers = _create_passenger(
+        db_session,
+        full_name="Completed Cash Passenger",
+        phone_number="+15550006981",
+        email="completed.cash@test.nexo",
+        profile_phone="+15550006982",
+        profile_email="completed.cash.profile@test.nexo",
+    )
+
+    # 3. Seed a completed ride assigned to the same driver.
+    completed_ride = RideRequest(
+        passenger_id=passenger.id,
+        pickup_location="Main Mall",
+        destination="Airport Junction",
+        proposed_fare=40.0,
+        passenger_current_offer=40.0,
+        agreed_fare=40.0,
+        status=RideStatus.COMPLETED,
+        accepted_driver_id=driver_user.id,
+    )
+
+    db_session.add(completed_ride)
+    db_session.flush()
+
+    # 4. Create an outstanding cash payment.
+    payment = Payment(
+        ride_id=completed_ride.id,
+        amount=Decimal("40.00"),
+        currency="BWP",
+        method=PaymentMethod.CASH,
+        status=PaymentStatus.PENDING,
+        provider=PaymentProviderName.NEXO_CASH,
+        settlement_status=SettlementStatus.DRIVER_COLLECTED,
+    )
+
+    db_session.add(payment)
+    db_session.commit()
+    db_session.refresh(payment)
+
+    # 5. Create another passenger's pending ride.
+    _user_c, _passenger_c, headers_c = _create_passenger(
+        db_session,
+        full_name="Next Ride Cash Lock Passenger",
+        phone_number="+15550006991",
+        email="next.cash.lock@test.nexo",
+        profile_phone="+15550006992",
+        profile_email="next.cash.lock.profile@test.nexo",
+    )
+
+    pending = create_pending_ride(
+        authenticated_passenger["client"],
+        headers_c,
+    )
+
+    # 6. Next Ride must be blocked.
+    blocked = authenticated_driver["client"].put(
+        f"/rides/{pending['id']}/accept-next",
+        headers=authenticated_driver["headers"],
+    )
+
+    assert blocked.status_code == 409
+    assert "confirm cash received" in blocked.json()["detail"].lower()
+
+            # 7. Confirm the outstanding cash payment.
+    confirmed = authenticated_driver["client"].post(
+        f"/payments/{payment.id}/confirm-cash",
+        headers=authenticated_driver["headers"],
+    )
+
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["status"] == PaymentStatus.PAID
+
+    # 8. Next Ride should now succeed.
+    accepted = accept_next_ride(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        pending["id"],
+    )
+
+    assert accepted["status"] == RideStatus.ACCEPTED
+    assert accepted["is_next_ride"] is True

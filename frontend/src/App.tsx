@@ -1,4 +1,5 @@
-import { AuthProvider, useAuth } from './auth/AuthContext'
+import { AuthProvider } from './auth/AuthContext'
+import { useAuth } from './auth/useAuth'
 import { Button } from './components/Button'
 import { AppRouter } from './router'
 
@@ -36,3 +37,4 @@ export default function App() {
     </AuthProvider>
   )
 }
+

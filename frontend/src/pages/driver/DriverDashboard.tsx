@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { DriverRequestCard } from '../../components/DriverRequestCard'
 import { DriverSharedRideSection } from '../../components/SharedRideSection'
-import { useDriver } from '../../driver/DriverContext'
+import { useDriver } from '../../driver/useDriver'
 import { RideStatus, isActiveRide } from '../../types/ride'
 import { DriverHomePanel } from './DriverHomePanel'
 
@@ -66,3 +66,4 @@ export function DriverDashboard() {
     </>
   )
 }
+

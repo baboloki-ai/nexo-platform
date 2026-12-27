@@ -138,7 +138,12 @@ class RideRequest(Base):
         Float,
         nullable=False
     )
-
+    payment_method = Column(
+        String,
+        nullable=False,
+        default="cash",
+        server_default=text("'cash'"),
+    )
     recommended_fare = Column(
         Numeric(10, 2),
         nullable=True,

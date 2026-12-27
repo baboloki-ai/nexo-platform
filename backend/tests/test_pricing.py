@@ -10,19 +10,19 @@ from app.services.distance_provider import (
     TripDistanceEstimate,
 )
 from app.services.pricing_service import PricingService
-from app.utils.money import MIN_PASSENGER_OFFER
+
 from tests.ride_flow import RIDE_CREATE_PAYLOAD, create_pending_ride, prepare_driver_online
 
 
 def test_recommended_fare_examples_round_to_thebe():
     cases = (
-        (1, "22.50"),
-        (2, "25.00"),
-        (5, "32.50"),
-        (10, "45.00"),
-        (20, "70.00"),
-        (30, "95.00"),
-        (0, "20.00"),
+        (1, "2.50"),
+        (2, "5.00"),
+        (5, "12.50"),
+        (10, "25.00"),
+        (20, "50.00"),
+        (30, "75.00"),
+        (0, "0.00"),
     )
     for kilometres, expected in cases:
         assert PricingService.recommended_fare_from_distance(
@@ -30,29 +30,31 @@ def test_recommended_fare_examples_round_to_thebe():
         ) == Decimal(expected)
 
 
-def test_recommended_fare_never_below_p20():
-    assert PricingService.recommended_fare_from_distance(None) == MIN_PASSENGER_OFFER
-    assert PricingService.recommended_fare_from_distance(Decimal("-3")) == MIN_PASSENGER_OFFER
-    assert PricingService.recommended_fare_from_distance(Decimal("0.01")) == Decimal("20.03")
+def test_recommended_fare_has_no_fixed_minimum():
+    assert PricingService.recommended_fare_from_distance(None) == Decimal("0.00")
+    assert PricingService.recommended_fare_from_distance(Decimal("-3")) == Decimal("0.00")
+    assert PricingService.recommended_fare_from_distance(Decimal("0.01")) == Decimal("0.03")
 
-
-def test_p70_is_recommended_for_20km_not_a_cap():
-    assert PricingService.recommended_fare_from_distance(20) == Decimal("70.00")
-    options = PricingService.passenger_offer_options(Decimal("70.00"))
+def test_p50_is_recommended_for_20km_not_a_cap():
+    assert PricingService.recommended_fare_from_distance(20) == Decimal("50.00")
+    options = PricingService.passenger_offer_options(Decimal("50.00"))
+    assert Decimal("50.00") in options
     assert Decimal("70.00") in options
-    assert Decimal("90.00") in options
-    assert max(options) > Decimal("70.00")
+    assert max(options) > Decimal("50.00")
 
 
-def test_pricing_uses_configured_base_and_rate():
-    with patch("app.services.pricing_service.config.NEXO_BASE_FARE", Decimal("15.00")), patch(
+def test_pricing_has_no_base_fare_and_uses_p250_per_km():
+    assert PricingService.base_fare() == Decimal("0.00")
+    assert PricingService.fare_per_km() == Decimal("2.50")
+    assert PricingService.recommended_fare_from_distance(1) == Decimal("2.50")
+    assert PricingService.recommended_fare_from_distance(5) == Decimal("12.50")
+def test_pricing_rate_can_be_changed_through_config():
+    with patch(
         "app.services.pricing_service.config.NEXO_FARE_PER_KM",
         Decimal("3.00"),
     ):
-        # Engine still floors at P20 passenger minimum.
-        assert PricingService.recommended_fare_from_distance(1) == Decimal("20.00")
-        assert PricingService.recommended_fare_from_distance(5) == Decimal("30.00")
-
+        assert PricingService.fare_per_km() == Decimal("3.00")
+        assert PricingService.recommended_fare_from_distance(10) == Decimal("30.00")
 
 def test_quote_from_estimate_is_provider_independent():
     estimate = TripDistanceEstimate(
@@ -61,12 +63,11 @@ def test_quote_from_estimate_is_provider_independent():
         is_road_distance=True,
     )
     quote = PricingService.quote_from_estimate(estimate)
-    assert quote.recommended_fare == Decimal("45.00")
-    assert quote.estimated_trip_distance_km == Decimal("10.000")
-    assert quote.distance_source == "test_router"
-    assert quote.is_road_distance is True
-    assert quote.offer_options[0] == Decimal("45.00")
-    assert Decimal("65.00") in quote.offer_options
+    assert quote.recommended_fare == Decimal("25.00")
+    assert quote.base_fare == Decimal("0.00")
+    assert quote.minimum_offer == Decimal("0.00")
+    assert quote.offer_options[0] == Decimal("25.00")
+    assert Decimal("45.00") in quote.offer_options
 
 
 def test_haversine_provider_is_estimated_not_road():
@@ -99,13 +100,13 @@ def test_quote_endpoint_returns_recommended_fare(authenticated_passenger):
         )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["recommended_fare"] == 45.0
-    assert body["minimum_offer"] == 20.0
-    assert body["base_fare"] == 20.0
+    assert body["recommended_fare"] == 25.0
+    assert body["minimum_offer"] == 0.0
+    assert body["base_fare"] == 0.0
     assert body["fare_per_km"] == 2.5
     assert body["is_road_distance"] is False
+    assert 25.0 in body["offer_options"]
     assert 45.0 in body["offer_options"]
-    assert 65.0 in body["offer_options"]
 
 
 def test_create_ride_stores_quote_fields(
@@ -132,9 +133,9 @@ def test_create_ride_stores_quote_fields(
             payload={**RIDE_CREATE_PAYLOAD, "proposed_fare": 45.0},
         )
     assert created["trip_distance_km"] == 10.0
-    assert created["recommended_fare"] == 45.0
-    assert created["trip_distance_is_road_distance"] is False
     assert created["passenger_current_offer"] == 45.0
+    assert created["trip_distance_is_road_distance"] is False
+    assert created["recommended_fare"] == 25.0
 
 
 def test_high_fares_are_allowed_including_above_p70(

@@ -38,6 +38,12 @@ def create_user(
     user: UserCreate,
     db: Session = Depends(get_db)
 ):
+    if user.role not in {"passenger", "driver"}:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid registration role."
+        )
+
     hashed_password = hash_password(user.password)
 
     new_user = User(

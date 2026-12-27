@@ -13,3 +13,5 @@ python-multipart==0.0.32
 pywebpush==2.4.0
 py-vapid==1.9.4
 websockets==17.0.1
+
+httpx==0.28.1

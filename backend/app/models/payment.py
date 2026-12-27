@@ -92,6 +92,23 @@ class Payment(Base):
     failed_at = Column(DateTime, nullable=True)
     failure_code = Column(String, nullable=True)
     failure_message = Column(String, nullable=True)
+    provider_verified_at = Column(DateTime, nullable=True)
+
+    reconciliation_attempts = Column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    reconciliation_next_attempt_at = Column(
+        DateTime,
+        nullable=True,
+    )
+    reconciliation_last_error = Column(
+        String,
+        nullable=True,
+    )
+
     cash_confirmed_at = Column(DateTime, nullable=True)
     cash_confirmed_by_user_id = Column(
         Integer,

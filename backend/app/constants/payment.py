@@ -12,20 +12,20 @@ class PaymentStatus:
 
 class PaymentMethod:
     CASH = "cash"
-    CARD_TAP = "card_tap"
+    ONLINE_CARD = "online_card"
     ORANGE_MONEY = "orange_money"
     MYZAKA = "myzaka"
     SMEGA = "smega"
     PAY_TO_CELL = "pay_to_cell"
 
-    ALL = (CASH, CARD_TAP, ORANGE_MONEY, MYZAKA, SMEGA, PAY_TO_CELL)
+    ALL = (CASH, ONLINE_CARD, ORANGE_MONEY, MYZAKA, SMEGA, PAY_TO_CELL)
 
 
 class PaymentProviderName:
     NEXO_CASH = "nexo_cash"
+    DPO = "dpo"
 
-    ALL = (NEXO_CASH,)
-
+    ALL = (NEXO_CASH, DPO)
 
 class PaymentCurrency:
     BWP = "BWP"
@@ -51,3 +51,4 @@ class RefundStatus:
 
 class PaymentFailureCode:
     AMOUNT_MISMATCH = "amount_mismatch"
+    FRAUD_ALERT = "fraud_alert"

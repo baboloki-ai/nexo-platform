@@ -1,10 +1,10 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getMe, login } from '../../api/users'
 import { toUserMessage } from '../../api/client'
-import { useAuth } from '../../auth/AuthContext'
+import { useAuth } from '../../auth/useAuth'
 import { setToken } from '../../auth/session'
 import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
@@ -42,7 +42,7 @@ export function LoginPage() {
             <p className="auth-hero-name">NEXO</p>
             <p className="auth-hero-place">Rides in Gaborone</p>
             <p className="auth-hero-copy">
-              Direct city travel â€” considered from the moment you request to the moment you arrive.
+              Direct city travel — considered from the moment you request to the moment you arrive.
             </p>
           </div>
         </div>
@@ -82,7 +82,7 @@ export function LoginPage() {
             <Link to="/forgot-password">Forgot password?</Link>
           </div>
           <Button type="submit" busy={busy} block>
-            {busy ? 'Signing inâ€¦' : 'Sign in'}
+            {busy ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
         <p className="auth-footer">
@@ -92,4 +92,5 @@ export function LoginPage() {
     </div>
   )
 }
+
 

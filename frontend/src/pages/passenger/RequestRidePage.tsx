@@ -11,11 +11,10 @@ import { FareOfferPicker } from '../../components/FareOfferPicker'
 import { Input } from '../../components/Input'
 import { LoadingState } from '../../components/LoadingState'
 import { EXAMPLE_DESTINATION, EXAMPLE_PICKUP } from '../../constants/location'
-import { MIN_PASSENGER_OFFER } from '../../constants/fare'
 import { MapView } from '../../maps/MapView'
 import type { MapPoint, MapSelectMode } from '../../maps/types'
 import { isValidLatLng } from '../../maps/types'
-import { usePassenger } from '../../passenger/PassengerContext'
+import { usePassenger } from '../../passenger/usePassenger'
 import type { FareQuote, RideCreate } from '../../types/ride'
 import { formatCurrency, formatKm } from '../../utils/format'
 
@@ -101,8 +100,8 @@ function validate(
       err instanceof Error ? err.message : 'Invalid longitude.'
   }
 
-  if (offer == null || !Number.isFinite(offer) || offer < MIN_PASSENGER_OFFER) {
-    errors.proposed_fare = `Choose an offer of at least P${MIN_PASSENGER_OFFER}.`
+  if (offer == null || !Number.isFinite(offer) || offer <= 0) {
+    errors.proposed_fare = 'Enter an offer greater than P0.'
   }
 
   if (Object.keys(errors).length > 0) {
@@ -147,18 +146,32 @@ export function RequestRidePage() {
   const [selectedOffer, setSelectedOffer] = useState<number | null>(null)
 
   const canSubmit = useMemo(
-    () => !busy && !activeRide && selectedOffer != null && quote != null,
-    [busy, activeRide, selectedOffer, quote],
+  () =>
+    !busy &&
+    !activeRide &&
+    selectedOffer != null &&
+    Number.isFinite(selectedOffer) &&
+    selectedOffer > 0 &&
+    quote != null,
+  [busy, activeRide, selectedOffer, quote],
+)
+  const pickupPoint = useMemo(
+    () =>
+      pointFromFields(
+        form.pickup_latitude,
+        form.pickup_longitude,
+        'Pickup',
+      ),
+    [form.pickup_latitude, form.pickup_longitude],
   )
-  const pickupPoint = pointFromFields(
-    form.pickup_latitude,
-    form.pickup_longitude,
-    'Pickup',
-  )
-  const destinationPoint = pointFromFields(
-    form.destination_latitude,
-    form.destination_longitude,
-    'Destination',
+  const destinationPoint = useMemo(
+    () =>
+      pointFromFields(
+        form.destination_latitude,
+        form.destination_longitude,
+        'Destination',
+      ),
+    [form.destination_latitude, form.destination_longitude],
   )
   const pickupLatitude = pickupPoint?.latitude
   const pickupLongitude = pickupPoint?.longitude
@@ -369,7 +382,7 @@ void quoteFare({
           </h2>
           <p className="muted">
             {quote
-              ? `P${quote.base_fare.toFixed(2)} base + P${quote.fare_per_km.toFixed(2)} per km. You can offer more.`
+              ? `Suggested fare: P${quote.fare_per_km.toFixed(2)} per km. No base fare. You can propose your own amount.`
               : 'Set pickup and destination to see a recommended fare.'}
           </p>
         </div>
@@ -407,3 +420,4 @@ void quoteFare({
     </Card>
   )
 }
+

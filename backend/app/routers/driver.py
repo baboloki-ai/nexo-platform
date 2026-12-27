@@ -271,6 +271,7 @@ def go_offline(
         update(User)
         .where(
             User.id == current_user.id,
+            User.availability_status != "busy",
             ~exists(
                 select(RideRequest.id).where(
                     RideRequest.accepted_driver_id == current_user.id,

@@ -9,7 +9,7 @@ from app.constants.negotiation import PassengerOfferAction
 from app.constants.ride_messages import SYSTEM_MESSAGE_LABEL, SYSTEM_MESSAGE_SOURCE
 from app.schemas.driver import DriverPublicIdentity
 from app.schemas.payment import PaymentPublic
-from app.utils.money import MIN_PASSENGER_OFFER, money_float, quantize_pula
+from app.utils.money import money_float, quantize_pula
 
 
 def _quantize_optional_money(value):
@@ -27,8 +27,8 @@ class RideRequestCreate(BaseModel):
     destination_latitude: float
     destination_longitude: float
 
-    proposed_fare: Decimal = Field(..., ge=MIN_PASSENGER_OFFER)
-
+    proposed_fare: Decimal = Field(..., gt=0)
+    payment_method: Literal["cash", "online_card"] = "cash"
     @field_validator("proposed_fare", mode="before")
     @classmethod
     def _quantize_proposed_fare(cls, value):
@@ -63,7 +63,7 @@ class RideSystemMessage(BaseModel):
 class RideRequestResponse(BaseModel):
     id: int
     passenger_id: int
-
+    payment_method: str = "cash"
     pickup_location: str
     pickup_latitude: float | None = None
     pickup_longitude: float | None = None

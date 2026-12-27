@@ -1,13 +1,12 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
+import { PassengerContext } from './passenger-context'
 
 import { createPassenger, getMyPassengers } from '../api/passengers'
 import {
@@ -21,7 +20,7 @@ import {
 } from '../api/rides'
 import { getTrip } from '../api/trips'
 import { ApiError, toUserMessage } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { getToken } from '../auth/session'
 import { rideUpdateMessage } from '../constants/rideStatus'
 import { connectPassengerSocket } from '../realtime/passengerSocket'
@@ -35,32 +34,6 @@ import {
 import type { DriverLocationEvent, SocketStatus } from '../types/websocket'
 import { extractRideId } from '../utils/rideEvents'
 
-type PassengerContextValue = {
-  profile: Passenger | null
-  rides: Ride[]
-  activeRide: Ride | null
-  driverLocation: DriverLocationEvent | null
-  socketStatus: SocketStatus
-  error: string | null
-  info: string | null
-  loading: boolean
-  busy: boolean
-  setError: (message: string | null) => void
-  setInfo: (message: string | null) => void
-  refreshRides: () => Promise<Ride[]>
-  refreshTrip: (rideId: number) => Promise<Ride>
-  saveProfile: (firstName: string, lastName: string) => Promise<void>
-  requestRide: (payload: RideCreate) => Promise<Ride>
-  cancelRideById: (rideId: number) => Promise<Ride>
-  responses: DriverResponse[]
-  refreshResponses: (rideId: number) => Promise<DriverResponse[]>
-  increaseOffer: (rideId: number, amount: number, version?: number) => Promise<Ride>
-  maintainOffer: (rideId: number, version?: number) => Promise<Ride>
-  selectDriverResponse: (rideId: number, responseId: number) => Promise<Ride>
-  ignoreResponse: (rideId: number, responseId: number) => Promise<Ride>
-}
-
-const PassengerContext = createContext<PassengerContextValue | null>(null)
 
 export function PassengerProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
@@ -477,11 +450,4 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function usePassenger(): PassengerContextValue {
-  const context = useContext(PassengerContext)
-  if (!context) {
-    throw new Error('usePassenger must be used within PassengerProvider')
-  }
-  return context
-}
 

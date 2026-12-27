@@ -155,7 +155,10 @@ class NextRideService:
                 status_code=400,
                 detail=DRIVER_WALLET_BELOW_MINIMUM,
             )
-
+        PaymentService.require_cash_confirmation_before_next_ride(
+            db,
+            driver.id,
+        )
     @staticmethod
     def accept_next_ride(
         db: Session,
@@ -286,7 +289,7 @@ class NextRideService:
 
             db.flush()
             db.refresh(ride)
-            PaymentService.create_pending_cash(db, ride)
+            PaymentService.create_pending_for_ride(db, ride)
             MarketplaceService.record_event(
                 db,
                 ride=ride,

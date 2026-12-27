@@ -121,17 +121,22 @@ def _open_request(
     )
 
 
-def test_minimum_offer_p20_rejected_below(authenticated_passenger):
+def test_positive_offer_below_p20_is_accepted(
+    authenticated_passenger,
+    authenticated_driver,
+):
     payload = {**RIDE_CREATE_PAYLOAD, "proposed_fare": 19.99}
-    response = authenticated_passenger["client"].post(
-        "/rides/",
-        headers=authenticated_passenger["headers"],
-        json=payload,
+    created = _open_request(
+        authenticated_passenger,
+        authenticated_driver,
+        payload=payload,
     )
-    assert response.status_code in (400, 422)
+    assert created["status"] == "pending"
+    assert created["passenger_current_offer"] == 19.99
+    assert created["proposed_fare"] == 19.99
 
 
-def test_minimum_offer_p20_accepted_at_floor(
+def test_positive_offer_p20_is_accepted(
     authenticated_passenger,
     authenticated_driver,
 ):

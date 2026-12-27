@@ -3,7 +3,8 @@ import { Outlet } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
 import { ErrorMessage, InfoBanner } from '../components/ErrorMessage'
 import { socketStatusLabel } from '../utils/rideEvents'
-import { PassengerProvider, usePassenger } from './PassengerContext'
+import { PassengerProvider } from './PassengerContext'
+import { usePassenger } from './usePassenger'
 
 function PassengerShell() {
   const { profile, socketStatus, error, info, setError } = usePassenger()
@@ -43,3 +44,4 @@ export function PassengerLayout() {
     </PassengerProvider>
   )
 }
+

@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { Button } from './Button'
 import { LiveBadge } from './StatusBadge'
 
@@ -15,11 +15,13 @@ export function AppHeader({
   socketConnected,
   socketLabel,
   nav = [],
+  showLiveStatus = true,
 }: {
   title: string
   socketConnected: boolean
   socketLabel: string
   nav?: HeaderNavItem[]
+  showLiveStatus?: boolean
 }) {
   const { user, logout } = useAuth()
 
@@ -49,7 +51,9 @@ export function AppHeader({
         </nav>
       ) : null}
       <div className="header-meta">
-        <LiveBadge connected={socketConnected} label={socketLabel} />
+{showLiveStatus ? (
+  <LiveBadge connected={socketConnected} label={socketLabel} />
+) : null}
         {user ? (
           <div className="user-chip">
             <strong>{user.full_name}</strong>
@@ -63,3 +67,4 @@ export function AppHeader({
     </header>
   )
 }
+

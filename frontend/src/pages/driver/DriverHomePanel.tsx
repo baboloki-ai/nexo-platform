@@ -10,7 +10,7 @@ import { RideSummary } from '../../components/RideSummary'
 import { StatusBadge } from '../../components/StatusBadge'
 import { MIN_DRIVER_WALLET } from '../../constants/fare'
 import { rideStatusLabel } from '../../constants/rideStatus'
-import { useDriver } from '../../driver/DriverContext'
+import { useDriver } from '../../driver/useDriver'
 import { gpsWatchStatusLabel } from '../../maps/useDriverGpsWatch'
 import { isActiveRide } from '../../types/ride'
 import type { DriverWallet } from '../../types/marketplace'
@@ -31,7 +31,7 @@ const emptyVehicle = (): VehicleCreate => ({
 function locationStatusLabel(status: string): string {
   switch (status) {
     case 'sending':
-      return 'Sending…'
+      return 'Sendingâ€¦'
     case 'ok':
       return 'Last update succeeded'
     case 'error':
@@ -66,7 +66,7 @@ export function DriverHomePanel() {
     sendLocationNow,
     useLiveGps,
     useDemoGps: startDemoGps,
-    addVehicle,
+    enableDemoGps,    addVehicle,
   } = useDriver()
   const [vehicleForm, setVehicleForm] = useState<VehicleCreate>(emptyVehicle)
   const [wallet, setWallet] = useState<DriverWallet | null>(null)
@@ -160,7 +160,7 @@ export function DriverHomePanel() {
         {wallet ? (
           <div className={walletBelowMinimum ? 'verify-banner' : undefined}>
             <p className="meta">
-              Wallet {formatCurrency(wallet.available_balance)} · Minimum
+              Wallet {formatCurrency(wallet.available_balance)} Â· Minimum
               operating balance {formatCurrency(wallet.minimum_balance)}
             </p>
             {walletBelowMinimum ? (
@@ -286,29 +286,53 @@ export function DriverHomePanel() {
           </div>
         </dl>
         {gpsWatchError ? <p className="muted">{gpsWatchError}</p> : null}
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void sendLocationNow().catch(() => undefined)
-          }}
-        >
-          <div className="field-row">
-            <Input
-              label="Latitude"
-              inputMode="decimal"
-              value={latitude}
-              onChange={(event) => setLatitude(event.target.value)}
-              required
-            />
-            <Input
-              label="Longitude"
-              inputMode="decimal"
-              value={longitude}
-              onChange={(event) => setLongitude(event.target.value)}
-              required
-            />
-          </div>
+        {import.meta.env.DEV ? (
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void sendLocationNow().catch(() => undefined)
+            }}
+          >
+            <div className="field-row">
+              <Input
+                label="Latitude"
+                inputMode="decimal"
+                value={latitude}
+                onChange={(event) => setLatitude(event.target.value)}
+                required
+              />
+              <Input
+                label="Longitude"
+                inputMode="decimal"
+                value={longitude}
+                onChange={(event) => setLongitude(event.target.value)}
+                required
+              />
+            </div>
+            <div className="btn-row wrap">
+              <Button type="submit" variant="secondary" busy={busy}>
+                {busy ? 'Updating…' : 'Send location'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void enableDemoGps().catch(() => undefined)}
+              >
+                Use Gaborone fallback
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy || gpsMode === 'live'}
+                onClick={useLiveGps}
+              >
+                Use live browser GPS
+              </Button>
+            </div>
+          </form>
+        ) : (
           <div className="btn-row wrap">
             <Button type="submit" variant="secondary" busy={busy}>
               {busy ? 'Updating…' : 'Send location'}
@@ -321,6 +345,7 @@ export function DriverHomePanel() {
             >
               Use Gaborone fallback
             </Button>
+
             <Button
               type="button"
               variant="ghost"
@@ -330,7 +355,7 @@ export function DriverHomePanel() {
               Use live browser GPS
             </Button>
           </div>
-        </form>
+        )}
       </Card>
 
       <Card>
@@ -392,8 +417,8 @@ export function DriverHomePanel() {
           <ul className="plain-list">
             {vehicles.map((vehicle) => (
               <li key={vehicle.id}>
-                {vehicle.year} {vehicle.make} {vehicle.model} · {vehicle.color} ·{' '}
-                {vehicle.registration_number} ·{' '}
+                {vehicle.year} {vehicle.make} {vehicle.model} Â· {vehicle.color} Â·{' '}
+                {vehicle.registration_number} Â·{' '}
                 {vehicleVerificationLabel(vehicle.verification_status)}
               </li>
             ))}
@@ -479,3 +504,5 @@ export function DriverHomePanel() {
     </>
   )
 }
+
+

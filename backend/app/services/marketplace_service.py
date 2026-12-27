@@ -39,7 +39,7 @@ from app.services.payment_service import PaymentService
 from app.utils.money import (
     DRIVER_WALLET_BELOW_MINIMUM,
     MIN_DRIVER_WALLET,
-    MIN_PASSENGER_OFFER,
+
     driver_wallet_meets_minimum,
     estimate_pickup_eta_seconds,
     generate_counter_offer_amounts,
@@ -302,10 +302,10 @@ class MarketplaceService:
                     detail="An increased offer amount is required.",
                 )
             new_offer = quantize_pula(amount)
-            if new_offer < MIN_PASSENGER_OFFER:
+            if new_offer <= 0:
                 raise HTTPException(
                     status_code=400,
-                    detail="Minimum passenger offer is P20.",
+                    detail="Increased offer must be greater than zero.",
                 )
             if new_offer <= current_offer:
                 raise HTTPException(
@@ -434,9 +434,15 @@ class MarketplaceService:
 
         passenger_offer = quantize_pula(ride.passenger_current_offer)
         version = ride.passenger_offer_version
+
         if response_type == DriverResponseType.ACCEPT_PASSENGER_OFFER:
+            PaymentService.require_cash_confirmation_before_next_ride(
+                db,
+                current_user.id,
+            )
             response_amount = passenger_offer
             action = NegotiationAction.DRIVER_ACCEPTED_PASSENGER_OFFER
+
         elif response_type == DriverResponseType.COUNTER_OFFER:
             if amount is None:
                 raise HTTPException(
@@ -451,6 +457,7 @@ class MarketplaceService:
                     detail="Driver counter-offer must be one of the generated amounts.",
                 )
             action = NegotiationAction.DRIVER_SUBMITTED_OFFER
+
         else:
             raise HTTPException(status_code=400, detail="Invalid response type.")
 
@@ -782,7 +789,7 @@ class MarketplaceService:
 
             db.flush()
             db.refresh(ride)
-            PaymentService.create_pending_cash(db, ride)
+            PaymentService.create_pending_for_ride(db, ride)
             MarketplaceService.record_event(
                 db,
                 ride=ride,
@@ -1108,3 +1115,4 @@ class MarketplaceService:
             )
             .execution_options(synchronize_session=False)
         )
+

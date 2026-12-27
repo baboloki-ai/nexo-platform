@@ -6,7 +6,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { LoadingState } from '../../components/LoadingState'
 import { MIN_DRIVER_WALLET } from '../../constants/fare'
-import { useDriver } from '../../driver/DriverContext'
+import { useDriver } from '../../driver/useDriver'
 import type { DriverPerformance, DriverWallet } from '../../types/marketplace'
 import { formatCurrency, formatWhen } from '../../utils/format'
 
@@ -147,3 +147,4 @@ export function DriverPerformancePage() {
     </>
   )
 }
+

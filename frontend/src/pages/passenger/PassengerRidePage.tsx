@@ -13,12 +13,12 @@ import { RideSummary } from '../../components/RideSummary'
 import { PassengerSharedRideConsent } from '../../components/SharedRideSection'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SystemRideMessage } from '../../components/SystemRideMessage'
-import { MIN_PASSENGER_OFFER } from '../../constants/fare'
+
 import { rideStatusLabel } from '../../constants/rideStatus'
 import { MapView } from '../../maps/MapView'
 import { useLiveDriverLocation } from '../../maps/useLiveDriverLocation'
 import { useRideMapPoints } from '../../maps/useRideMapPoints'
-import { usePassenger } from '../../passenger/PassengerContext'
+import { usePassenger } from '../../passenger/usePassenger'
 import {
   RideStatus,
   canPassengerCancel,

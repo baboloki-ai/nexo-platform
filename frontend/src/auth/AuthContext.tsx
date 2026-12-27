@@ -1,12 +1,11 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
+import { AuthContext } from './auth-context'
 
 import { getMe } from '../api/users'
 import { ApiError, toUserMessage } from '../api/client'
@@ -19,16 +18,6 @@ import {
   setUnauthorizedHandler,
 } from './session'
 
-type AuthContextValue = {
-  user: User | null
-  ready: boolean
-  restoreError: string | null
-  loginWithToken: (token: string, user: User) => void
-  logout: () => void
-  retryRestore: () => void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -58,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       closeAllSockets()
+      clearClientSession()
       setUser(null)
       setRestoreError(null)
     })
@@ -115,10 +105,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider')
-  }
-  return context
-}
+
+

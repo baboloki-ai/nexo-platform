@@ -4,10 +4,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.config import INTERNAL_VERIFY_SECRET, RIDE_OFFER_EXPIRY_SWEEP_INTERVAL_SECONDS
+from app.config import (
+    INTERNAL_VERIFY_SECRET,
+    RIDE_OFFER_EXPIRY_SWEEP_INTERVAL_SECONDS,
+    DPO_RECONCILIATION_SWEEP_INTERVAL_SECONDS,
+    DPO_COMPANY_TOKEN,
+)
 from app.database.database import SessionLocal
 import app.models  # noqa: F401  — register all models on Base.metadata
-
+from app.routers import admin
 from app.routers import driver
 from app.routers import driver_push
 from app.routers import internal
@@ -20,6 +25,7 @@ from app.routers import vehicle
 
 from app.services.notification_service import NotificationService
 from app.services.ride_offer_expiry_service import RideOfferExpiryService
+from app.services.dpo_reconciliation_service import DPOReconciliationService
 
 from app.websocket.routes import router as websocket_router
 
@@ -56,6 +62,39 @@ async def _ride_offer_expiry_loop(stop_event: asyncio.Event) -> None:
 
 
 # ==========================================================
+
+# ==========================================================
+# Background: DPO payment reconciliation
+# ==========================================================
+
+async def _dpo_reconciliation_loop(stop_event: asyncio.Event) -> None:
+    """Periodically reconcile due DPO card payments."""
+    interval = DPO_RECONCILIATION_SWEEP_INTERVAL_SECONDS
+
+    while not stop_event.is_set():
+        try:
+            db = SessionLocal()
+            try:
+                result = await asyncio.to_thread(
+                    DPOReconciliationService.reconcile_due_payments,
+                    db,
+                )
+                processed = result.get("processed", 0)
+                if processed:
+                    print(
+                        f"DPO reconciliation processed {processed} payment(s)."
+                    )
+            finally:
+                db.close()
+        except Exception as exc:
+            print(f"DPO reconciliation sweep failed: {exc}")
+
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval)
+        except asyncio.TimeoutError:
+            pass
+
+
 # Application Lifespan
 # ==========================================================
 
@@ -96,6 +135,25 @@ async def lifespan(app: FastAPI):
     else:
         print("⏭ RideOffer expiry sweep disabled.")
 
+    dpo_task = None
+    disable_dpo_sweep = os.getenv(
+        "NEXO_DISABLE_DPO_RECONCILIATION_SWEEP", ""
+    ).lower() in ("1", "true", "yes")
+
+    if disable_dpo_sweep:
+        print("DPO reconciliation sweep disabled by configuration.")
+    elif not DPO_COMPANY_TOKEN:
+        print(
+            "DPO reconciliation sweep not started: "
+            "DPO_COMPANY_TOKEN is not configured."
+        )
+    else:
+        dpo_task = asyncio.create_task(
+            _dpo_reconciliation_loop(stop_event),
+            name="dpo-reconciliation-loop",
+        )
+        print("DPO reconciliation sweep started.")
+
     yield
 
     print("\n========================================")
@@ -110,6 +168,14 @@ async def lifespan(app: FastAPI):
         except asyncio.CancelledError:
             pass
         print("✅ RideOffer expiry sweep stopped.")
+
+    if dpo_task is not None:
+        dpo_task.cancel()
+        try:
+            await dpo_task
+        except asyncio.CancelledError:
+            pass
+        print("DPO reconciliation sweep stopped.")
 
 
 app = FastAPI(
@@ -144,7 +210,7 @@ app.include_router(payment.router)
 app.include_router(internal.router)
 # WebSocket Routes
 app.include_router(websocket_router)
-
+app.include_router(admin.router)
 # ==========================================================
 # Home
 # ==========================================================

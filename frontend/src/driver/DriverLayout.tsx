@@ -4,7 +4,8 @@ import { AppHeader } from '../components/AppHeader'
 import { ErrorMessage, InfoBanner } from '../components/ErrorMessage'
 import { RideStatus, isActiveRide } from '../types/ride'
 import { socketStatusLabel } from '../utils/rideEvents'
-import { DriverProvider, useDriver } from './DriverContext'
+import { DriverProvider } from './DriverContext'
+import { useDriver } from './useDriver'
 
 function DriverShell() {
   const { socketStatus, error, info, setError, ride } = useDriver()
@@ -51,3 +52,4 @@ export function DriverLayout() {
     </DriverProvider>
   )
 }
+

@@ -23,8 +23,8 @@ from app.services.payment_service import PaymentService
 from app.services.pricing_service import PricingService
 from app.services.wallet_service import WalletService
 from app.services.shared_ride_service import SharedRideService
-from app.utils.money import MIN_PASSENGER_OFFER, quantize_pula
 from decimal import Decimal
+from app.utils.money import MIN_PASSENGER_OFFER, quantize_pula
 
 _PG_UNIQUE_VIOLATION = "23505"
 
@@ -46,7 +46,9 @@ class RideService:
         destination_latitude: float,
         destination_longitude: float,
         proposed_fare: float,
+        payment_method: str = "cash",
     ):
+    
         if current_user.role != "passenger":
             raise HTTPException(
                 status_code=403,
@@ -92,10 +94,10 @@ class RideService:
             )
 
         offer = quantize_pula(proposed_fare)
-        if offer < MIN_PASSENGER_OFFER:
+        if offer <= 0:
             raise HTTPException(
                 status_code=400,
-                detail="Minimum passenger offer is P20.",
+                detail="Passenger offer must be greater than zero.",
             )
 
         quote = PricingService.quote_trip(
@@ -114,6 +116,7 @@ class RideService:
             destination_latitude=destination_latitude,
             destination_longitude=destination_longitude,
             proposed_fare=float(offer),
+            payment_method=payment_method,
             recommended_fare=quote.recommended_fare,
             passenger_current_offer=offer,
             passenger_offer_version=1,

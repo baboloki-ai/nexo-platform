@@ -2,7 +2,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 THEBE = Decimal("0.01")
-MIN_PASSENGER_OFFER = Decimal("20.00")
+
 # Operating gate: drivers may work with any balance strictly above P0.
 MIN_DRIVER_WALLET = Decimal("0.00")
 LAUNCH_SEED_AMOUNT = Decimal("40.00")

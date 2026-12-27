@@ -1,4 +1,4 @@
-"""
+﻿"""
 Phase 3.9: HTTP/debug surface security hardening.
 
 Covers debug endpoint removal, user-directory lockdown, secret/JWT logging
@@ -259,3 +259,18 @@ def test_driver_available_rides_allowed_and_contract_intact(
     assert match["proposed_fare"] == 120.0
     assert "passenger_id" in match
     assert "requested_at" in match
+
+
+
+def test_public_registration_cannot_create_admin(client: TestClient):
+    suffix = uuid.uuid4().hex[:8]
+    payload = {
+        "full_name": "Unauthorized Admin",
+        "phone_number": f"+1555398{suffix[:4]}",
+        "email": f"admin.{suffix}@test.nexo",
+        "password": "SecurePass123!",
+        "role": "admin",
+    }
+
+    response = client.post("/users/", json=payload)
+    assert response.status_code == 422

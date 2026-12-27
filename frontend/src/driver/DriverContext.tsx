@@ -1,7 +1,5 @@
-import {
-  createContext,
+﻿import {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -30,7 +28,7 @@ import {
 import { getTrip } from '../api/trips'
 import { createVehicle, getMyVehicles } from '../api/vehicles'
 import { ApiError, toUserMessage } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import {
   addDriverHistoryId,
   getDriverGps,
@@ -44,7 +42,6 @@ import {
 } from '../auth/session'
 import { FALLBACK_DRIVER_GPS } from '../constants/location'
 import { useDriverGpsWatch } from '../maps/useDriverGpsWatch'
-import type { GpsWatchStatus, MapPoint } from '../maps/types'
 import { isValidLatLng } from '../maps/types'
 import { registerDriverPush } from '../realtime/driverPush'
 import { connectDriverSocket } from '../realtime/driverSocket'
@@ -70,66 +67,8 @@ import {
 } from '../utils/activeAssignedRide'
 import { extractRideId } from '../utils/rideEvents'
 
-export type GpsSource = 'browser' | 'test' | 'none'
-export type GpsMode = 'live' | 'demo'
-export type LocationUpdateStatus = 'idle' | 'sending' | 'ok' | 'error'
-
-type DriverContextValue = {
-  online: boolean
-  latitude: string
-  longitude: string
-  setLatitude: (value: string) => void
-  setLongitude: (value: string) => void
-  gpsPermission: GpsPermission
-  gpsSource: GpsSource
-  gpsMode: GpsMode
-  gpsConfirmed: boolean
-  gpsWatchStatus: GpsWatchStatus
-  gpsWatchError: string | null
-  lastWatchPosition: MapPoint | null
-  locationStatus: LocationUpdateStatus
-  offer: RideOfferEvent | null
-  requests: DriverOpenRequest[]
-  ride: Ride | null
-  nextRide: Ride | null
-  vehicles: Vehicle[]
-  profile: DriverProfile | null
-  approved: boolean
-  socketStatus: SocketStatus
-  error: string | null
-  info: string | null
-  busy: boolean
-  historyIds: number[]
-  historyRides: Ride[]
-  setError: (message: string | null) => void
-  setInfo: (message: string | null) => void
-  goOnlineNow: () => Promise<void>
-  goOfflineNow: () => Promise<void>
-  sendLocationNow: () => Promise<void>
-  useLiveGps: () => void
-  useDemoGps: () => Promise<void>
-  acceptOffer: () => Promise<Ride | null>
-  acceptNextRequest: (rideId: number) => Promise<Ride | null>
-  rejectOffer: () => Promise<void>
-  runLifecycle: (
-    action: (rideId: number) => Promise<Ride>,
-    success: string,
-  ) => Promise<Ride | null>
-  arrive: () => Promise<Ride | null>
-  markArrived: () => Promise<Ride | null>
-  start: () => Promise<Ride | null>
-  complete: () => Promise<Ride | null>
-  cancelAssigned: () => Promise<Ride | null>
-  addVehicle: (payload: VehicleCreate) => Promise<void>
-  refreshTrip: (rideId: number) => Promise<Ride>
-  loadHistoryTrip: (rideId: number) => Promise<Ride>
-  refreshProfile: () => Promise<DriverProfile | null>
-  loadHistory: () => Promise<Ride[]>
-  refreshRequests: () => Promise<DriverOpenRequest[]>
-}
-
-const DriverContext = createContext<DriverContextValue | null>(null)
-
+import { DriverContext } from './driver-context'
+import type { GpsSource, GpsMode, LocationUpdateStatus } from './driver-context'
 export function DriverProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const storedGps = getDriverGps()
@@ -565,43 +504,61 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       setError('Your driver account is awaiting verification.')
       return
     }
+
     setBusy(true)
     setError(null)
+
     try {
       const permission = await queryGpsPermission()
       setGpsPermission(permission)
-      let lat = Number(latitude)
-      let lon = Number(longitude)
+
+      let lat: number
+      let lon: number
+
       if (gpsMode === 'demo') {
+        if (!import.meta.env.DEV) {
+          throw new Error('Demo GPS is only available in development.')
+        }
+
+        lat = Number(latitude)
+        lon = Number(longitude)
         setGpsSource('test')
       } else {
         const browser = await getBrowserLocation()
-        if (browser) {
-          lat = browser.latitude
-          lon = browser.longitude
-          setGpsSource('browser')
-          setGpsPermission('granted')
-        } else {
-          setGpsSource('test')
+
+        if (!browser) {
+          throw new Error(
+            'Unable to obtain your live GPS location. Please enable location access and try again.',
+          )
         }
+
+        lat = browser.latitude
+        lon = browser.longitude
+
+        setGpsSource('browser')
+        setGpsPermission('granted')
       }
 
       if (!isValidLatLng(lat, lon)) {
-        throw new Error('Enter a valid latitude and longitude before going online.')
+        throw new Error('A valid GPS location is required before going online.')
       }
 
       const location = await sendCoordinates(lat, lon)
+
       if (!location) {
-        setError('Location update is already in progress. Try going online again.')
+        setError('Location update is already in progress. Try again.')
         return
       }
 
       const status = await goOnline()
+
       setOnline(true)
       setDriverOnlineHint(true)
+
       setInfo(
         `${status.message} Location ${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)} sent.`,
       )
+
       void refreshRequests().catch(() => undefined)
       void registerDriverPush()
     } catch (err) {
@@ -629,6 +586,10 @@ export function DriverProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const sendLocationNow = useCallback(async () => {
+    if (!import.meta.env.DEV) {
+      setError('Manual GPS coordinates are disabled in production.')
+      return
+    }
     const lat = Number(latitude)
     const lon = Number(longitude)
     if (!isValidLatLng(lat, lon)) {
@@ -658,7 +619,11 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     setInfo('Live location tracking is on.')
   }, [])
 
-  const useDemoGps = useCallback(async () => {
+  const enableDemoGps = useCallback(async () => {
+    if (!import.meta.env.DEV) {
+      setError('Demo GPS is disabled in production.')
+      return
+    }
     setGpsMode('demo')
     setLatitude(String(FALLBACK_DRIVER_GPS.latitude))
     setLongitude(String(FALLBACK_DRIVER_GPS.longitude))
@@ -843,7 +808,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       goOfflineNow,
       sendLocationNow,
       useLiveGps,
-      useDemoGps,
+      enableDemoGps,
       acceptOffer,
       acceptNextRequest,
       rejectOffer,
@@ -888,7 +853,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       goOfflineNow,
       sendLocationNow,
       useLiveGps,
-      useDemoGps,
+      enableDemoGps,
       acceptOffer,
       acceptNextRequest,
       rejectOffer,
@@ -910,10 +875,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
   return <DriverContext.Provider value={value}>{children}</DriverContext.Provider>
 }
 
-export function useDriver(): DriverContextValue {
-  const context = useContext(DriverContext)
-  if (!context) {
-    throw new Error('useDriver must be used within DriverProvider')
-  }
-  return context
-}
+
+
+
+

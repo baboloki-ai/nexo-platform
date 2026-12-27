@@ -30,9 +30,7 @@ INTERNAL_VERIFY_SECRET = (
     os.getenv("NEXO_INTERNAL_VERIFY_SECRET", "").strip() or None
 )
 
-NEXO_BASE_FARE = _env_decimal("NEXO_BASE_FARE", "20")
 NEXO_FARE_PER_KM = _env_decimal("NEXO_FARE_PER_KM", "2.50")
-
 VAPID_PUBLIC_KEY = (os.getenv("VAPID_PUBLIC_KEY") or "").strip() or None
 VAPID_PRIVATE_KEY = (os.getenv("VAPID_PRIVATE_KEY") or "").strip() or None
 VAPID_CLAIM_EMAIL = (
@@ -49,7 +47,30 @@ SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").strip().lower() == "true"
 FRONTEND_URL = (
     os.getenv("FRONTEND_URL") or "http://localhost:5173"
 ).strip().rstrip("/")
+# DPO Pay by Network configuration
+DPO_COMPANY_TOKEN = (
+    os.getenv("DPO_COMPANY_TOKEN") or ""
+).strip() or None
 
+DPO_API_URL = (
+    os.getenv("DPO_API_URL")
+    or "https://secure.3gdirectpay.com/API/v6/"
+).strip()
+
+DPO_CHECKOUT_URL = (
+    os.getenv("DPO_CHECKOUT_URL")
+    or "https://secure.3gdirectpay.com//payv2.php"
+).strip()
+
+DPO_SERVICE_TYPE_NAME = (
+    os.getenv("DPO_SERVICE_TYPE_NAME") or ""
+).strip() or None
+
+BACKEND_PUBLIC_URL = (
+    os.getenv("BACKEND_PUBLIC_URL") or ""
+).strip().rstrip("/") or None
 print("ALGORITHM:", ALGORITHM)
 print("ACCESS_TOKEN_EXPIRE_MINUTES:", ACCESS_TOKEN_EXPIRE_MINUTES)
 print("RIDE_OFFER_TTL_SECONDS:", RIDE_OFFER_TTL_SECONDS)
+
+DPO_RECONCILIATION_SWEEP_INTERVAL_SECONDS = int(os.getenv('DPO_RECONCILIATION_SWEEP_INTERVAL_SECONDS', '60'))

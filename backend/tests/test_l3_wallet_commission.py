@@ -523,6 +523,14 @@ def test_commission_on_p20_p70_and_p150(
             authenticated_driver["headers"],
             selected["id"],
         )
+
+        payment_id = selected["payment"]["id"]
+        cash_confirmation = authenticated_driver["client"].post(
+            f"/payments/{payment_id}/confirm-cash",
+            headers=authenticated_driver["headers"],
+        )
+        assert cash_confirmation.status_code == 200, cash_confirmation.text
+
         entries = _commission_entries(db_session, selected["id"])
         assert len(entries) == 1
         assert Decimal(str(entries[0].amount)) == -commission

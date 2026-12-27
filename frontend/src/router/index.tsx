@@ -1,6 +1,6 @@
-﻿import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-
-import { useAuth } from '../auth/AuthContext'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AdminLayout } from '../admin/AdminLayout'
+import { useAuth } from '../auth/useAuth'
 import { GuestOnly, RequireAuth } from '../auth/RequireAuth'
 import { DriverLayout } from '../driver/DriverLayout'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
@@ -17,15 +17,30 @@ import { PassengerHistoryPage } from '../pages/passenger/PassengerHistoryPage'
 import { PassengerRidePage } from '../pages/passenger/PassengerRidePage'
 import { RequestRidePage } from '../pages/passenger/RequestRidePage'
 import { PassengerLayout } from '../passenger/PassengerLayout'
-
+import { AdminDashboard } from '../pages/admin/AdminDashboard'
 function HomeRedirect() {
   const { user } = useAuth()
+
   if (!user) return <Navigate to="/login" replace />
+
+  if (user.role === 'admin') {
+    return <Navigate to="/admin" replace />
+  }
+
   return (
     <Navigate to={user.role === 'driver' ? '/driver' : '/passenger'} replace />
   )
 }
-
+<Route
+  path="/admin"
+  element={
+    <RequireAuth role="admin">
+      <AdminLayout />
+    </RequireAuth>
+  }
+>
+  <Route index element={<AdminDashboard />} />
+</Route>
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -56,6 +71,16 @@ export function AppRouter() {
           }
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route
+  path="/admin"
+  element={
+    <RequireAuth role="admin">
+      <AdminLayout />
+    </RequireAuth>
+  }
+>
+  <Route index element={<AdminDashboard />} />
+</Route>
         <Route
           path="/passenger"
           element={
@@ -88,3 +113,4 @@ export function AppRouter() {
     </BrowserRouter>
   )
 }
+

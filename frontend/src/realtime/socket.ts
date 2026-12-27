@@ -24,8 +24,8 @@ export function connectNexoSocket(
   handlers: SocketHandlers,
 ): SocketHandle {
   const configuredWsUrl = (import.meta.env.VITE_WS_URL ?? '').replace(/\/$/, '')
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const baseUrl = configuredWsUrl || `${protocol}://${window.location.host}`
+ const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+const baseUrl = configuredWsUrl || `${protocol}://${window.location.host}`
   const url = `${baseUrl}${path}?token=${encodeURIComponent(token)}`
 
   let closedByUser = false

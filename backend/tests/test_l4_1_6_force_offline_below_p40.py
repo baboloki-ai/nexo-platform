@@ -98,11 +98,21 @@ def _complete_ride_from_wallet(
         authenticated_driver["user"].id,
         payload=_fare_payload(float(fare)),
     )
+
+    payment_id = selected["payment"]["id"]
+
     body = _complete_selected_ride(
         authenticated_driver["client"],
         authenticated_driver["headers"],
         selected["id"],
     )
+
+    confirmation = authenticated_driver["client"].post(
+        f"/payments/{payment_id}/confirm-cash",
+        headers=authenticated_driver["headers"],
+    )
+    assert confirmation.status_code == 200, confirmation.text
+
     db_session.expire_all()
     return body
 

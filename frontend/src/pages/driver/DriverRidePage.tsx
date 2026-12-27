@@ -13,7 +13,7 @@ import { DriverSharedRideSection } from '../../components/SharedRideSection'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SystemRideMessage } from '../../components/SystemRideMessage'
 import { rideStatusLabel } from '../../constants/rideStatus'
-import { useDriver } from '../../driver/DriverContext'
+import { useDriver } from '../../driver/useDriver'
 import { MapView } from '../../maps/MapView'
 import { isValidLatLng } from '../../maps/types'
 import { gpsWatchStatusLabel } from '../../maps/useDriverGpsWatch'
@@ -334,3 +334,4 @@ export function DriverRidePage() {
     </>
   )
 }
+

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useAuth } from '../../auth/AuthContext'
+import { useAuth } from '../../auth/useAuth'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
@@ -11,7 +11,7 @@ import { RideSummary } from '../../components/RideSummary'
 import { PassengerSharedRideConsent } from '../../components/SharedRideSection'
 import { StatusBadge } from '../../components/StatusBadge'
 import { rideStatusLabel } from '../../constants/rideStatus'
-import { usePassenger } from '../../passenger/PassengerContext'
+import { usePassenger } from '../../passenger/usePassenger'
 import { isSearchingStatus } from '../../types/ride'
 import { formatPhone } from '../../utils/format'
 
@@ -164,3 +164,5 @@ export function PassengerDashboard() {
     </>
   )
 }
+
+

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { createPassenger } from '../../api/passengers'
 import { createUser, getMe, login } from '../../api/users'
 import { toUserMessage } from '../../api/client'
-import { useAuth } from '../../auth/AuthContext'
+import { useAuth } from '../../auth/useAuth'
 import { setToken } from '../../auth/session'
 import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
@@ -162,3 +162,4 @@ export function RegisterPage() {
     </div>
   )
 }
+

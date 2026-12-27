@@ -1,7 +1,10 @@
-from abc import ABC, abstractmethod
+﻿from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlencode
 
+from app.config import BACKEND_PUBLIC_URL, DPO_CHECKOUT_URL
+from app.services.dpo_provider import DPOAmbiguousOutcomeError, DPOProvider
 from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
@@ -96,7 +99,32 @@ class PaymentService:
     """Payment state machine. Amount is the locked agreed_fare snapshot."""
 
     _cash_provider = CashProvider()
+    @staticmethod
+    def require_cash_confirmation_before_next_ride(
+        db: Session,
+        driver_id: int,
+    ) -> None:
+        """Block drivers with unconfirmed cash from completed trips."""
+        outstanding = (
+            db.query(Payment.id)
+            .join(RideRequest, Payment.ride_id == RideRequest.id)
+            .filter(
+                RideRequest.accepted_driver_id == driver_id,
+                RideRequest.status == RideStatus.COMPLETED,
+                Payment.method == PaymentMethod.CASH,
+                Payment.status.in_(PaymentStatus.OPEN),
+            )
+            .first()
+        )
 
+        if outstanding is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Please confirm cash received for your completed trip "
+                    "before accepting another ride."
+                ),
+            )
     @staticmethod
     def is_constraint_violation(exc: IntegrityError) -> bool:
         orig = getattr(exc, "orig", None)
@@ -138,19 +166,15 @@ class PaymentService:
 
     @staticmethod
     def create_pending_cash(db: Session, ride: RideRequest) -> Payment:
-        if ride.id is None:
+        if ride.id is None or ride.agreed_fare is None:
             raise HTTPException(
                 status_code=400,
                 detail="Ride is not ready for payment.",
             )
-        if ride.agreed_fare is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Ride has no agreed fare.",
-            )
 
         amount = quantize_pula(ride.agreed_fare)
         now = datetime.utcnow()
+
         payment = Payment(
             ride_id=ride.id,
             amount=amount,
@@ -166,11 +190,220 @@ class PaymentService:
             settlement_status=SettlementStatus.DRIVER_COLLECTED,
             refund_status=RefundStatus.NONE,
         )
+
         db.add(payment)
         db.flush()
         PaymentService._cash_provider.initiate(payment, ride)
+
         return payment
 
+    @staticmethod
+    def create_pending_online_card(
+        db: Session,
+        ride: RideRequest,
+    ) -> Payment:
+        if ride.id is None or ride.agreed_fare is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Ride is not ready for payment.",
+            )
+
+        amount = quantize_pula(ride.agreed_fare)
+        now = datetime.utcnow()
+
+        payment = Payment(
+            ride_id=ride.id,
+            amount=amount,
+            currency=PaymentCurrency.BWP,
+            method=PaymentMethod.ONLINE_CARD,
+            status=PaymentStatus.PENDING,
+            provider=PaymentProviderName.DPO,
+            provider_reference=None,
+            idempotency_key=f"dpo:{ride.id}:1",
+            attempt_number=1,
+            created_at=now,
+            updated_at=now,
+            settlement_status=SettlementStatus.NEXO_HELD,
+            refund_status=RefundStatus.NONE,
+        )
+
+        db.add(payment)
+        db.flush()
+
+        return payment
+
+    @staticmethod
+    def create_pending_for_ride(
+        db: Session,
+        ride: RideRequest,
+    ) -> Payment:
+        if ride.payment_method == PaymentMethod.CASH:
+            return PaymentService.create_pending_cash(db, ride)
+
+        if ride.payment_method == PaymentMethod.ONLINE_CARD:
+            return PaymentService.create_pending_online_card(db, ride)
+
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported payment method.",
+        )
+    @staticmethod
+    def create_dpo_checkout(
+        db: Session,
+        payment_id: int,
+        current_user: User,
+    ) -> dict[str, Any]:
+
+        payment = (
+            db.query(Payment)
+            .filter(Payment.id == payment_id)
+            .with_for_update()
+            .first()
+        )
+
+        if payment is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Payment not found.",
+            )
+
+        ride = (
+            db.query(RideRequest)
+            .filter(RideRequest.id == payment.ride_id)
+            .first()
+        )
+
+        if ride is None:
+            db.rollback()
+            raise HTTPException(
+                status_code=404,
+                detail="Ride not found.",
+            )
+
+        if (
+            current_user.role != "passenger"
+            or ride.passenger is None
+            or ride.passenger.user_id != current_user.id
+        ):
+            db.rollback()
+            raise HTTPException(
+                status_code=403,
+                detail="You are not authorised to pay for this ride.",
+            )
+
+        if payment.method != PaymentMethod.ONLINE_CARD:
+            db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail="This payment is not an online card payment.",
+            )
+
+        if payment.status not in PaymentStatus.OPEN:
+            db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail="This payment is no longer available.",
+            )
+
+        if (
+            ride.agreed_fare is None
+            or quantize_pula(payment.amount)
+            != quantize_pula(ride.agreed_fare)
+        ):
+            db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail=_AMOUNT_MISMATCH,
+            )
+
+        if payment.provider_reference:
+            checkout_url = (
+                f"{DPO_CHECKOUT_URL}?"
+                f"{urlencode({'ID': payment.provider_reference})}"
+            )
+            db.commit()
+
+            return {
+                "payment": PaymentService.serialize(payment),
+                "checkout_url": checkout_url,
+            }
+
+        if payment.status == PaymentStatus.PROCESSING:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Payment checkout is already being created.",
+            )
+
+        if not BACKEND_PUBLIC_URL:
+            db.rollback()
+            raise HTTPException(
+                status_code=503,
+                detail="Public backend URL is not configured.",
+            )
+
+        payment.status = PaymentStatus.PROCESSING
+        payment.updated_at = datetime.utcnow()
+        db.commit()
+
+        try:
+            result = DPOProvider.create_checkout(
+                payment=payment,
+                ride=ride,
+                redirect_url=(
+                    f"{BACKEND_PUBLIC_URL}/payments/dpo/return"
+                ),
+                back_url=(
+                    f"{BACKEND_PUBLIC_URL}/payments/dpo/push"
+                ),
+            )
+
+        except DPOAmbiguousOutcomeError:
+            # Keep PROCESSING: DPO may have created the transaction.
+            raise
+
+        except Exception:
+            payment = (
+                db.query(Payment)
+                .filter(Payment.id == payment_id)
+                .first()
+            )
+
+            if (
+                payment is not None
+                and payment.status == PaymentStatus.PROCESSING
+                and payment.provider_reference is None
+            ):
+                payment.status = PaymentStatus.PENDING
+                payment.updated_at = datetime.utcnow()
+                db.commit()
+
+            raise
+
+        payment = (
+            db.query(Payment)
+            .filter(Payment.id == payment_id)
+            .with_for_update()
+            .first()
+        )
+
+        if payment is None:
+            db.rollback()
+            raise HTTPException(
+                status_code=404,
+                detail="Payment not found.",
+            )
+
+        payment.provider_reference = result["transaction_token"]
+        payment.status = PaymentStatus.PENDING
+        payment.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(payment)
+
+        return {
+            "payment": PaymentService.serialize(payment),
+            "checkout_url": result["checkout_url"],
+        }
     @staticmethod
     def cancel_open_for_ride(db: Session, ride: RideRequest) -> Payment | None:
         if ride.id is None:
@@ -331,3 +564,4 @@ class PaymentService:
             status=payment.status,
         )
         return serialized
+

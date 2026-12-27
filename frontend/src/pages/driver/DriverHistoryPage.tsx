@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
 import { LoadingState } from '../../components/LoadingState'
 import { StatusBadge } from '../../components/StatusBadge'
-import { useDriver } from '../../driver/DriverContext'
+import { useDriver } from '../../driver/useDriver'
 import { isHistoricalRide } from '../../types/ride'
 import { paymentHistoryLabel } from '../../types/payment'
 import { formatCurrency, formatPlace, formatWhen } from '../../utils/format'
@@ -82,3 +82,4 @@ export function DriverHistoryPage() {
     </Card>
   )
 }
+
