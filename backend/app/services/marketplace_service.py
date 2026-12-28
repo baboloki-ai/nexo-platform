@@ -69,7 +69,7 @@ class MarketplaceService:
                 User.verification_status == VerificationStatus.APPROVED,
                 User.current_latitude.isnot(None),
                 User.current_longitude.isnot(None),
-                DriverWallet.available_balance > MIN_DRIVER_WALLET,
+                DriverWallet.available_balance >= MIN_DRIVER_WALLET,
             )
             .all()
         )

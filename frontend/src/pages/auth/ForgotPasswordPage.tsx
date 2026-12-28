@@ -36,10 +36,10 @@ export function ForgotPasswordPage() {
         <div className="auth-brand-panel-inner">
           <span className="auth-hero-mark">N</span>
           <div className="auth-brand-copyblock">
-            <p className="auth-hero-name">NEXO</p>
+            <p className="auth-hero-name">NURU</p>
             <p className="auth-hero-place">Rides in Gaborone</p>
             <p className="auth-hero-copy">
-              Get back on the road with secure access to your NEXO account.
+              Get back on the road with secure access to your NURU account.
             </p>
           </div>
         </div>
@@ -49,7 +49,7 @@ export function ForgotPasswordPage() {
         <div className="brand-lockup">
           <span className="brand-mark">N</span>
           <div>
-            <p className="brand-name">NEXO</p>
+            <p className="brand-name">NURU</p>
             <p className="brand-sub">Rides in Gaborone</p>
           </div>
         </div>
@@ -58,7 +58,7 @@ export function ForgotPasswordPage() {
           <p className="eyebrow">Account recovery</p>
           <h1 className="auth-title">Forgot password?</h1>
           <p className="muted">
-            Enter the email address linked to your NEXO account and we&apos;ll
+            Enter the email address linked to your NURU account and we&apos;ll
             send you a password reset link.
           </p>
         </div>

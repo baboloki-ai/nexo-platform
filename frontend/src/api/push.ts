@@ -29,3 +29,26 @@ export function registerPushSubscription(
     body: JSON.stringify(payload),
   })
 }
+
+export type PassengerPushSubscriptionResponse = {
+  user_id: number
+  endpoint: string
+}
+
+export function getPassengerVapidPublicKey(): Promise<VapidPublicKeyResponse> {
+  return apiRequest<VapidPublicKeyResponse>(
+    "/passengers/push/vapid-public-key",
+  )
+}
+
+export function registerPassengerPushSubscription(
+  payload: PushSubscriptionPayload,
+): Promise<PassengerPushSubscriptionResponse> {
+  return apiRequest<PassengerPushSubscriptionResponse>(
+    "/passengers/push/subscriptions",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  )
+}

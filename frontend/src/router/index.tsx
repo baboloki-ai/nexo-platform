@@ -10,6 +10,7 @@ import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
 import { DriverDashboard } from '../pages/driver/DriverDashboard'
 import { DriverDemandPage } from '../pages/driver/DriverDemandPage'
 import { DriverHistoryPage } from '../pages/driver/DriverHistoryPage'
+import { DriverNotificationsPage } from '../pages/driver/DriverNotificationsPage'
 import { DriverPerformancePage } from '../pages/driver/DriverPerformancePage'
 import { DriverRidePage } from '../pages/driver/DriverRidePage'
 import { PassengerDashboard } from '../pages/passenger/PassengerDashboard'
@@ -18,6 +19,7 @@ import { PassengerRidePage } from '../pages/passenger/PassengerRidePage'
 import { RequestRidePage } from '../pages/passenger/RequestRidePage'
 import { PassengerLayout } from '../passenger/PassengerLayout'
 import { AdminDashboard } from '../pages/admin/AdminDashboard'
+import { PassengerNotificationsPage } from '../pages/passenger/PassengerNotificationsPage'
 function HomeRedirect() {
   const { user } = useAuth()
 
@@ -93,6 +95,7 @@ export function AppRouter() {
           <Route path="request" element={<RequestRidePage />} />
           <Route path="ride/:id" element={<PassengerRidePage />} />
           <Route path="history" element={<PassengerHistoryPage />} />
+          <Route path="notifications" element={<PassengerNotificationsPage />} />
         </Route>
         <Route
           path="/driver"
@@ -107,6 +110,7 @@ export function AppRouter() {
           <Route path="performance" element={<DriverPerformancePage />} />
           <Route path="ride/:id" element={<DriverRidePage />} />
           <Route path="history" element={<DriverHistoryPage />} />
+          <Route path="notifications" element={<DriverNotificationsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

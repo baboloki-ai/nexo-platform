@@ -1,6 +1,6 @@
 """Shared Ride pilot: driver proposal and passenger consent."""
 from __future__ import annotations
-
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -632,3 +632,111 @@ def test_shared_ride_completes_with_host(
     assert candidate_row.status == RideStatus.COMPLETED
     assert candidate_row.accepted_driver_id == driver_user.id
     assert candidate_row.completed_at is not None
+def test_fresh_candidate_within_30_minutes_is_eligible(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+    driver_user: User,
+):
+    current, candidate, _headers_b = _shareable_pair(
+        authenticated_passenger,
+        authenticated_driver,
+        db_session,
+        driver_user,
+        passenger_name="Passenger Fresh Candidate",
+        phone_number="+15550007301",
+        email="shared.passenger.fresh@test.nexo",
+        profile_phone="+15550007302",
+        profile_email="shared.passenger.fresh.profile@test.nexo",
+    )
+
+    candidate_row = db_session.get(RideRequest, candidate["id"])
+    candidate_row.requested_at = datetime.utcnow() - timedelta(minutes=10)
+    db_session.commit()
+
+    response = _propose(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        current["id"],
+        candidate["id"],
+    )
+
+    assert response.status_code == 200, response.text
+
+
+def test_candidate_older_than_30_minutes_is_rejected(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+    driver_user: User,
+):
+    current, candidate, _headers_b = _shareable_pair(
+        authenticated_passenger,
+        authenticated_driver,
+        db_session,
+        driver_user,
+        passenger_name="Passenger Expired Candidate",
+        phone_number="+15550007311",
+        email="shared.passenger.expired@test.nexo",
+        profile_phone="+15550007312",
+        profile_email="shared.passenger.expired.profile@test.nexo",
+    )
+
+    candidate_row = db_session.get(RideRequest, candidate["id"])
+    candidate_row.requested_at = datetime.utcnow() - timedelta(minutes=31)
+    db_session.commit()
+
+    response = _propose(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        current["id"],
+        candidate["id"],
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Candidate is not eligible for a shared ride."
+    )
+
+
+def test_candidate_expiring_before_consent_is_rejected(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+    driver_user: User,
+):
+    current, candidate, _headers_b = _shareable_pair(
+        authenticated_passenger,
+        authenticated_driver,
+        db_session,
+        driver_user,
+        passenger_name="Passenger Consent Expiry",
+        phone_number="+15550007321",
+        email="shared.passenger.consent.expiry@test.nexo",
+        profile_phone="+15550007322",
+        profile_email="shared.passenger.consent.expiry.profile@test.nexo",
+    )
+
+    proposed = _propose(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        current["id"],
+        candidate["id"],
+    )
+    assert proposed.status_code == 200, proposed.text
+
+    candidate_row = db_session.get(RideRequest, candidate["id"])
+    candidate_row.requested_at = datetime.utcnow() - timedelta(minutes=31)
+    db_session.commit()
+
+    response = _consent(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        current["id"],
+        True,
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Shared ride candidate is no longer available."
+    )

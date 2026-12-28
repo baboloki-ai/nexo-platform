@@ -1,4 +1,4 @@
-﻿import {
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -26,6 +26,17 @@ import {
   startRide,
 } from '../api/rides'
 import { getTrip } from '../api/trips'
+import {
+  fetchNotifications,
+  fetchUnreadNotificationCount,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../api/notifications'
+import type {
+  NexoNotification,
+  NotificationListResponse,
+  NotificationReadResponse,
+} from '../api/notifications'
 import { createVehicle, getMyVehicles } from '../api/vehicles'
 import { ApiError, toUserMessage } from '../api/client'
 import { useAuth } from '../auth/useAuth'
@@ -100,6 +111,9 @@ export function DriverProvider({ children }: { children: ReactNode }) {
   const [historyIds, setHistoryIds] = useState<number[]>(getDriverHistoryIds)
   const [historyRides, setHistoryRides] = useState<Ride[]>([])
 
+  const [notifications, setNotifications] = useState<NexoNotification[]>([])
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
   const rideRef = useRef<Ride | null>(null)
   rideRef.current = ride
   const sendingRef = useRef(false)
@@ -188,6 +202,60 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     setRequests(rows)
     return rows
   }, [])
+  const refreshNotifications = useCallback(
+    async (limit = 20, offset = 0): Promise<NotificationListResponse> => {
+      setNotificationsLoading(true)
+      try {
+        const [history, unread] = await Promise.all([
+          fetchNotifications(limit, offset),
+          fetchUnreadNotificationCount(),
+        ])
+        setNotifications(history.items)
+        setUnreadNotificationCount(unread.unread_count)
+        return history
+      } finally {
+        setNotificationsLoading(false)
+      }
+    },
+    [],
+  )
+
+  const markNotificationAsRead = useCallback(
+    async (notificationId: number): Promise<NotificationReadResponse> => {
+      const result = await markNotificationRead(notificationId)
+
+      if (result.updated_count > 0) {
+        const readAt = new Date().toISOString()
+        setNotifications((current) =>
+          current.map((item) =>
+            item.id === notificationId
+              ? { ...item, is_read: true, read_at: item.read_at ?? readAt }
+              : item,
+          ),
+        )
+        setUnreadNotificationCount((current) => Math.max(0, current - 1))
+      }
+
+      return result
+    },
+    [],
+  )
+
+  const markAllAsRead = useCallback(async (): Promise<NotificationReadResponse> => {
+    const result = await markAllNotificationsRead()
+    const readAt = new Date().toISOString()
+
+    setNotifications((current) =>
+      current.map((item) => ({
+        ...item,
+        is_read: true,
+        read_at: item.read_at ?? readAt,
+      })),
+    )
+    setUnreadNotificationCount(0)
+
+    return result
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -239,6 +307,11 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (!cancelled) setError(toUserMessage(err))
       }
+      try {
+        await refreshNotifications()
+      } catch (err) {
+        if (!cancelled) setError(toUserMessage(err))
+      }
 
       // L4.1.1: GET /drivers/rides is the source of truth for the assigned
       // active ride. sessionStorage is only a cache written by applyRide.
@@ -283,7 +356,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [applyRide, user])
+  }, [applyRide, user, refreshNotifications])
 
   useEffect(() => {
     if (!user) return
@@ -291,8 +364,15 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     if (!token) return
 
     const handle = connectDriverSocket(user.id, token, {
-      onStatus: (status) => {
+           onStatus: (status) => {
         setSocketStatus(status)
+
+        if (status === 'connected') {
+          void refreshNotifications().catch((err) =>
+            setError(toUserMessage(err)),
+          )
+        }
+
         if (status === 'unauthorized') {
           setError('Live updates could not be authenticated. Please sign in again.')
         }
@@ -364,11 +444,15 @@ export function DriverProvider({ children }: { children: ReactNode }) {
           return
         }
         if (event.event === 'notification') {
+          void refreshNotifications().catch((err) =>
+            setError(toUserMessage(err)),
+          )
           const rideId =
             extractRideId(event as unknown as Record<string, unknown>) ??
             getDriverRideId() ??
             rideRef.current?.id ??
             null
+
           if (!rideId) return
           void refreshTrip(rideId).catch((err) => {
             if (
@@ -386,7 +470,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     })
 
     return () => handle.close()
-  }, [user, refreshTrip, applyRide, refreshRequests, loadHistory])
+   }, [user, refreshTrip, applyRide, refreshRequests, loadHistory, refreshNotifications])
 
   useEffect(() => {
     if (!user) return
@@ -398,6 +482,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     const onResume = () => {
       if (document.visibilityState !== 'visible') return
       void refreshRequests().catch(() => undefined)
+      void refreshNotifications().catch(() => undefined)
     }
     document.addEventListener('visibilitychange', onResume)
     window.addEventListener('focus', onResume)
@@ -405,7 +490,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onResume)
       window.removeEventListener('focus', onResume)
     }
-  }, [user, refreshRequests])
+  }, [user, refreshRequests, refreshNotifications])
 
   useEffect(() => {
     if (!online) return
@@ -802,6 +887,9 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       busy,
       historyIds,
       historyRides,
+      notifications,
+      unreadNotificationCount,
+      notificationsLoading,
       setError,
       setInfo,
       goOnlineNow,
@@ -824,6 +912,9 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       loadHistory,
       refreshRequests,
+      refreshNotifications,
+      markNotificationAsRead,
+      markAllAsRead,
     }),
     [
       online,
@@ -849,6 +940,12 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       busy,
       historyIds,
       historyRides,
+      notifications,
+      unreadNotificationCount,
+      notificationsLoading,
+      refreshNotifications,
+      markNotificationAsRead,
+      markAllAsRead,
       goOnlineNow,
       goOfflineNow,
       sendLocationNow,

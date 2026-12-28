@@ -1,5 +1,5 @@
 from datetime import datetime
-
+from app.constants.payment import PaymentStatus
 from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
@@ -24,7 +24,7 @@ from app.services.pricing_service import PricingService
 from app.services.wallet_service import WalletService
 from app.services.shared_ride_service import SharedRideService
 from decimal import Decimal
-from app.utils.money import MIN_PASSENGER_OFFER, quantize_pula
+from app.utils.money import quantize_pula
 
 _PG_UNIQUE_VIOLATION = "23505"
 
@@ -396,16 +396,37 @@ class RideService:
                 detail="Driver is no longer reserved for this ride.",
             )
 
-        db.commit()
-        db.refresh(offer)
-
-        ride = db.get(RideRequest, ride_id)
+        ride = (
+            db.query(RideRequest)
+            .filter(RideRequest.id == ride_id)
+            .with_for_update()
+            .populate_existing()
+            .first()
+        )
 
         if ride is None:
+            db.rollback()
             raise HTTPException(
                 status_code=404,
                 detail="Ride not found.",
             )
+
+        existing_payment = PaymentService.current_for_ride(db, ride_id)
+
+        if existing_payment is None:
+            PaymentService.create_pending_for_ride(db, ride)
+        elif existing_payment.status not in (
+            *PaymentStatus.OPEN,
+            PaymentStatus.PAID,
+        ):
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="An existing payment attempt must be resolved before accepting this ride.",
+            )
+
+        db.commit()
+        db.refresh(offer)
 
         return ride
 

@@ -12,7 +12,7 @@ from .ride_request import RideRequest
 from .user import User
 from .vehicle import Vehicle
 from .wallet_ledger_entry import WalletLedgerEntry
-
+from .notification import Notification
 __all__ = [
     "DriverPushSubscription",
     "DriverResponse",
@@ -29,3 +29,4 @@ __all__ = [
     "WalletLedgerEntry",
     "LostItemReport",
 ]
+from .passenger_push_subscription import PassengerPushSubscription

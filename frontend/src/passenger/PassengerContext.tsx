@@ -19,9 +19,17 @@ import {
   updatePassengerOffer,
 } from '../api/rides'
 import { getTrip } from '../api/trips'
+import {
+  fetchNotifications,
+  fetchUnreadNotificationCount,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../api/notifications'
+import type { NexoNotification } from '../api/notifications'
 import { ApiError, toUserMessage } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { getToken } from '../auth/session'
+import { registerPassengerPush } from '../realtime/passengerPush'
 import { rideUpdateMessage } from '../constants/rideStatus'
 import { connectPassengerSocket } from '../realtime/passengerSocket'
 import type { Passenger } from '../types/passenger'
@@ -47,6 +55,12 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [responses, setResponses] = useState<DriverResponse[]>([])
+  const [notifications, setNotifications] = useState<NexoNotification[]>([])
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
+
+  const notificationOffsetRef = useRef(0)
+  const notificationRequestIdRef = useRef(0)
 
   const activeRide = useMemo(
     () => rides
@@ -89,6 +103,76 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
     setResponses(rows)
     return rows
   }, [])
+  const refreshNotifications = useCallback(
+    async (limit = 20, offset?: number) => {
+      const requestedOffset = offset ?? notificationOffsetRef.current
+      notificationOffsetRef.current = requestedOffset
+      const requestId = ++notificationRequestIdRef.current
+
+      setNotificationsLoading(true)
+      try {
+        const [history, unread] = await Promise.all([
+          fetchNotifications(limit, requestedOffset),
+          fetchUnreadNotificationCount(),
+        ])
+
+        if (requestId === notificationRequestIdRef.current) {
+          setNotifications(history.items)
+          setUnreadNotificationCount(unread.unread_count)
+        }
+
+        return history
+      } finally {
+        if (requestId === notificationRequestIdRef.current) {
+          setNotificationsLoading(false)
+        }
+      }
+    },
+    [],
+  )
+
+  const markNotificationAsRead = useCallback(
+    async (notificationId: number) => {
+      const result = await markNotificationRead(notificationId)
+
+      if (result.updated_count > 0) {
+        setNotifications((current) =>
+          current.map((notification) =>
+            notification.id === notificationId
+              ? {
+                  ...notification,
+                  is_read: true,
+                  read_at: new Date().toISOString(),
+                }
+              : notification,
+          ),
+        )
+
+        setUnreadNotificationCount((count) => Math.max(0, count - 1))
+      }
+
+      return result
+    },
+    [],
+  )
+
+  const markAllAsRead = useCallback(async () => {
+    const result = await markAllNotificationsRead()
+
+    if (result.updated_count > 0) {
+      setNotifications((current) =>
+        current.map((notification) => ({
+          ...notification,
+          is_read: true,
+          read_at: notification.read_at ?? new Date().toISOString(),
+        })),
+      )
+
+      setUnreadNotificationCount(0)
+    }
+
+    return result
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -98,8 +182,12 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
         const profiles = await getMyPassengers()
         if (cancelled) return
         setProfile(profiles[0] ?? null)
-        if (profiles[0]) {
+                if (profiles[0]) {
           await refreshRides()
+
+          void refreshNotifications().catch((err) => {
+            if (!cancelled) setError(toUserMessage(err))
+          })
         }
       } catch (err) {
         if (!cancelled) setError(toUserMessage(err))
@@ -111,7 +199,12 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [refreshRides])
+  }, [refreshRides, refreshNotifications])
+
+  useEffect(() => {
+    if (!user) return
+    void registerPassengerPush()
+  }, [user])
 
   useEffect(() => {
     if (!profile) return
@@ -121,24 +214,46 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
     const handle = connectPassengerSocket(profile.id, token, {
       onStatus: (status) => {
         setSocketStatus(status)
+
+        if (status === 'connected') {
+          void refreshNotifications().catch((err) =>
+            setError(toUserMessage(err)),
+          )
+        }
+
         if (status === 'unauthorized') {
           setError('Live updates could not be authenticated. Please sign in again.')
         }
       },
+
       onEvent: (event) => {
+        if (
+          event.event !== 'connected' &&
+          event.event !== 'driver_location'
+        ) {
+          void refreshNotifications().catch((err) =>
+            setError(toUserMessage(err)),
+          )
+        }
+
         if (event.event === 'connected') {
           return
         }
+
         if (event.event === 'ride_accepted' && 'ride_id' in event) {
           const rideId = Number(event.ride_id)
           setDriverLocation(null)
+
           void refreshTrip(rideId)
             .then((trip) => setInfo(rideUpdateMessage(trip.status)))
             .catch((err) => setError(toUserMessage(err)))
+
           return
         }
+
         if (event.event === 'ride_agreed' && 'ride_id' in event) {
           const rideId = Number(event.ride_id)
+
           void refreshTrip(rideId)
             .then((trip) => {
               setInfo(
@@ -149,50 +264,73 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
               return refreshResponses(rideId)
             })
             .catch((err) => setError(toUserMessage(err)))
+
           return
         }
+
         if (event.event === 'driver_response_received' && 'ride_id' in event) {
           const rideId = Number(event.ride_id)
+
           setInfo('A driver responded to your offer.')
-          void refreshResponses(rideId).catch((err) => setError(toUserMessage(err)))
-          void refreshTrip(rideId).catch((err) => setError(toUserMessage(err)))
+          void refreshResponses(rideId).catch((err) =>
+            setError(toUserMessage(err)),
+          )
+          void refreshTrip(rideId).catch((err) =>
+            setError(toUserMessage(err)),
+          )
+
           return
         }
+
         if (
           (event.event === 'driver_response_withdrawn' ||
             event.event === 'driver_response_expired') &&
           'ride_id' in event
         ) {
           const rideId = Number(event.ride_id)
-          void refreshResponses(rideId).catch((err) => setError(toUserMessage(err)))
+
+          void refreshResponses(rideId).catch((err) =>
+            setError(toUserMessage(err)),
+          )
+
           return
         }
+
         if (event.event === 'no_driver_available' && 'ride_id' in event) {
           const rideId = Number(event.ride_id)
+
           void refreshTrip(rideId)
             .then((trip) => setInfo(rideUpdateMessage(trip.status)))
             .catch((err) => setError(toUserMessage(err)))
+
           return
         }
+
         if (event.event === 'payment_updated' && 'ride_id' in event) {
           const rideId = Number(event.ride_id)
+
           void refreshTrip(rideId).catch((err) => {
             if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
               return
             }
             setError(toUserMessage(err))
           })
+
           return
         }
+
         if (event.event === 'driver_location') {
           setDriverLocation(event as DriverLocationEvent)
           return
         }
+
         if (event.event === 'notification') {
           const rideId =
             extractRideId(event as unknown as Record<string, unknown>) ??
             activeRideIdRef.current
+
           if (!rideId) return
+
           void refreshTrip(rideId)
             .then((trip) => setInfo(rideUpdateMessage(trip.status)))
             .catch((err) => {
@@ -202,14 +340,14 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
                 })
                 return
               }
+
               setError(toUserMessage(err))
             })
         }
       },
     })
-
     return () => handle.close()
-  }, [profile, refreshTrip, refreshRides, refreshResponses])
+  }, [profile, refreshTrip, refreshRides, refreshResponses, refreshNotifications])
 
   useEffect(() => {
     if (!activeRide) {
@@ -403,6 +541,12 @@ export function PassengerProvider({ children }: { children: ReactNode }) {
       activeRide,
       driverLocation,
       socketStatus,
+      notifications,
+      unreadNotificationCount,
+      notificationsLoading,
+      refreshNotifications,
+      markNotificationAsRead,
+      markAllAsRead,
       error,
       info,
       loading,

@@ -13,14 +13,15 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {}
   }
-  const title = data.title || 'NEXO — New ride request'
-  const body = data.message || 'Open NEXO to view and respond.'
+
+  const title = data.title || 'NURU — New update'
+  const body = data.message || 'Open NURU to view the update.'
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       data: {
-        url: data.url || '/driver',
-        type: data.type || 'marketplace_request_created',
+        url: data.url || '/',
+        type: data.type || 'notification',
         ride_id: data.ride_id,
       },
     }),
@@ -29,22 +30,37 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const targetUrl =
-    (event.notification.data && event.notification.data.url) || '/driver'
+  const targetUrl = new URL(
+    (event.notification.data && event.notification.data.url) || '/',
+    self.location.origin,
+  ).href
+
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          if (String(client.url).includes('/driver') && 'focus' in client) {
-            return client.focus()
+      .then(async (clientList) => {
+        const sameOriginClients = clientList.filter((client) => {
+          try {
+            return new URL(client.url).origin === self.location.origin
+          } catch {
+            return false
           }
-        }
-        for (const client of clientList) {
-          if ('focus' in client) {
-            return client.focus()
+        })
+
+        const matchingClient = sameOriginClients.find(
+          (client) => client.url === targetUrl,
+        )
+        if (matchingClient) return matchingClient.focus()
+
+        const existingClient = sameOriginClients[0]
+        if (existingClient) {
+          if ('navigate' in existingClient) {
+            const navigatedClient = await existingClient.navigate(targetUrl)
+            return (navigatedClient || existingClient).focus()
           }
+          return existingClient.focus()
         }
+
         if (self.clients.openWindow) {
           return self.clients.openWindow(targetUrl)
         }
@@ -52,4 +68,3 @@ self.addEventListener('notificationclick', (event) => {
       }),
   )
 })
-

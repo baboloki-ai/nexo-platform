@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from xml.sax.saxutils import escape
+from app.config import FRONTEND_PUBLIC_URL
 from app.database.dependencies import get_db
+from app.models.payment import Payment
 from app.models.user import User
 from app.schemas.payment import (
     PaymentCheckoutResponse,
@@ -67,11 +70,28 @@ def dpo_return(
             "message": "Missing DPO transaction reference.",
         }
 
+    payment = (
+        db.query(Payment)
+        .filter(
+            Payment.provider == "dpo",
+            Payment.provider_reference == token,
+        )
+        .first()
+    )
+
     payload = (
         f"<API3G><TransactionToken>{escape(token)}</TransactionToken></API3G>"
     ).encode("utf-8")
 
+    # This performs DPO's server-to-server verification. The browser redirect
+    # itself is never treated as proof that the payment succeeded.
     paid = DPOCallbackService.process_push(db, payload)
+
+    if FRONTEND_PUBLIC_URL and payment is not None:
+        return RedirectResponse(
+            url=f"{FRONTEND_PUBLIC_URL}/passenger/ride/{payment.ride_id}",
+            status_code=303,
+        )
 
     return {
         "status": "paid" if paid else "pending",

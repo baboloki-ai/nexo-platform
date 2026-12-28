@@ -249,7 +249,7 @@ export function PassengerSharedRideConsent({
       <p className="eyebrow">Shared Ride</p>
       <h2>Shared Ride Request</h2>
       <p>
-        The driver has another NEXO passenger going to a similar destination.
+        The driver has another NURU passenger going to a similar destination.
         Would you be comfortable sharing the ride?
       </p>
       <div className="btn-row wrap">

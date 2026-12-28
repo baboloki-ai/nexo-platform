@@ -22,3 +22,7 @@ class PushSubscriptionOut(BaseModel):
 
 class VapidPublicKeyOut(BaseModel):
     vapid_public_key: str
+
+class PassengerPushSubscriptionOut(BaseModel):
+    user_id: int
+    endpoint: str

@@ -22,6 +22,7 @@ from app.constants.ride_status import RideStatus
 from app.constants.verification import VerificationStatus
 from app.constants.wallet import WalletEntryType
 from app.models.driver_wallet import DriverWallet
+from app.models.notification import Notification
 from app.models.payment import Payment
 from app.models.ride_request import RideRequest
 from app.models.user import User
@@ -342,6 +343,16 @@ def test_duplicate_confirmation_is_safe(
     assert first.status_code == 200, first.text
     first_paid_at = first.json()["paid_at"]
 
+    first_notification_count = (
+        db_session.query(Notification)
+        .filter(
+            Notification.event_type == "payment_updated",
+            Notification.payload["payment_id"].as_integer() == payment_id,
+        )
+        .count()
+    )
+    assert first_notification_count == 2
+
     second = _confirm(
         authenticated_driver["client"],
         authenticated_driver["headers"],
@@ -351,6 +362,16 @@ def test_duplicate_confirmation_is_safe(
     assert second.status_code == 200, second.text
     assert second.json()["status"] == PaymentStatus.PAID
     assert second.json()["paid_at"] == first_paid_at
+
+    second_notification_count = (
+        db_session.query(Notification)
+        .filter(
+            Notification.event_type == "payment_updated",
+            Notification.payload["payment_id"].as_integer() == payment_id,
+        )
+        .count()
+    )
+    assert second_notification_count == 2
 
     db_session.expire_all()
 
@@ -662,3 +683,274 @@ def test_assigned_driver_cannot_confirm_cash_after_cancellation(
     assert row.paid_at is None
     assert row.cash_confirmed_at is None
     assert row.cash_confirmed_by_user_id is None
+
+
+def test_assigned_driver_cannot_confirm_cash_after_ride_expired(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    selected = _select_ride(authenticated_passenger, authenticated_driver)
+    payment_id = selected["payment"]["id"]
+
+    db_session.expire_all()
+    db_session.execute(
+        update(RideRequest)
+        .where(RideRequest.id == selected["id"])
+        .values(status=RideStatus.EXPIRED)
+        .execution_options(synchronize_session="fetch")
+    )
+    db_session.commit()
+
+    response = _confirm(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        payment_id,
+    )
+    assert response.status_code == 400
+
+    db_session.expire_all()
+    row = db_session.get(Payment, payment_id)
+    assert row.status == PaymentStatus.PENDING
+    assert row.paid_at is None
+    assert row.cash_confirmed_at is None
+
+
+def test_cancelled_ride_changes_pending_payment_to_cancelled(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    selected = _select_ride(authenticated_passenger, authenticated_driver)
+    payment_id = selected["payment"]["id"]
+    body = _cancel_assigned(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        selected["id"],
+    )
+    assert body["status"] == RideStatus.CANCELLED_BY_PASSENGER
+    assert body["payment"] is not None
+    assert body["payment"]["id"] == payment_id
+    assert body["payment"]["status"] == PaymentStatus.CANCELLED
+    assert body["payment"]["paid_at"] is None
+
+    db_session.expire_all()
+    rows = db_session.query(Payment).filter(Payment.ride_id == selected["id"]).all()
+    assert len(rows) == 1
+    assert rows[0].id == payment_id
+    assert rows[0].status == PaymentStatus.CANCELLED
+    assert rows[0].paid_at is None
+
+
+def test_cancelled_ride_changes_processing_payment_to_cancelled(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    selected = _select_ride(authenticated_passenger, authenticated_driver)
+    payment_id = selected["payment"]["id"]
+
+    db_session.expire_all()
+    db_session.execute(
+        update(Payment)
+        .where(Payment.id == payment_id)
+        .values(status=PaymentStatus.PROCESSING)
+        .execution_options(synchronize_session="fetch")
+    )
+    db_session.commit()
+
+    body = _cancel_assigned(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        selected["id"],
+    )
+    assert body["payment"]["status"] == PaymentStatus.CANCELLED
+
+    db_session.expire_all()
+    row = db_session.get(Payment, payment_id)
+    assert row.status == PaymentStatus.CANCELLED
+    assert row.paid_at is None
+    assert (
+        db_session.query(Payment)
+        .filter(Payment.ride_id == selected["id"])
+        .count()
+        == 1
+    )
+
+
+def test_already_paid_payment_is_not_changed_by_cancellation(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    selected = _select_ride(authenticated_passenger, authenticated_driver)
+    payment_id = selected["payment"]["id"]
+    assert _confirm(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        payment_id,
+    ).status_code == 200
+
+    db_session.expire_all()
+    original = db_session.get(Payment, payment_id)
+    original_paid_at = original.paid_at
+    original_confirmed_at = original.cash_confirmed_at
+    original_confirmed_by = original.cash_confirmed_by_user_id
+
+    body = _cancel_assigned(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        selected["id"],
+    )
+    assert body["payment"]["status"] == PaymentStatus.PAID
+    assert body["payment"]["paid_at"] is not None
+
+    db_session.expire_all()
+    row = db_session.get(Payment, payment_id)
+    assert row.status == PaymentStatus.PAID
+    assert row.paid_at == original_paid_at
+    assert row.cash_confirmed_at == original_confirmed_at
+    assert row.cash_confirmed_by_user_id == original_confirmed_by
+    assert (
+        db_session.query(Payment)
+        .filter(Payment.ride_id == selected["id"])
+        .count()
+        == 1
+    )
+
+
+def test_passenger_cannot_confirm_cancelled_cash_payment(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    selected = _select_ride(authenticated_passenger, authenticated_driver)
+    payment_id = selected["payment"]["id"]
+    _cancel_assigned(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        selected["id"],
+    )
+
+    response = _confirm(
+        authenticated_passenger["client"],
+        authenticated_passenger["headers"],
+        payment_id,
+    )
+    assert response.status_code == 403
+
+    db_session.expire_all()
+    row = db_session.get(Payment, payment_id)
+    assert row.status == PaymentStatus.CANCELLED
+    assert row.paid_at is None
+
+
+def test_payment_websocket_reports_cancelled_status(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    selected = _select_ride(authenticated_passenger, authenticated_driver)
+    payment_id = selected["payment"]["id"]
+    ride_id = selected["id"]
+    passenger = authenticated_passenger["passenger"]
+    token = create_access_token(
+        data={
+            "sub": str(authenticated_passenger["user"].id),
+            "email": authenticated_passenger["user"].email,
+            "role": authenticated_passenger["user"].role,
+        }
+    )
+
+    manager.driver_connections.clear()
+    manager.passenger_connections.clear()
+    captured: list[dict[str, Any]] = []
+    original = NotificationService.notify_payment_updated
+
+    def _capture(**kwargs: Any) -> None:
+        captured.append(kwargs)
+        original(**kwargs)
+
+    NotificationService.notify_payment_updated = staticmethod(_capture)  # type: ignore[method-assign]
+    try:
+        with authenticated_passenger["client"].websocket_connect(
+            f"/ws/passenger/{passenger.id}?token={token}"
+        ) as websocket:
+            assert websocket.receive_json()["event"] == "connected"
+            body = _cancel_assigned(
+                authenticated_passenger["client"],
+                authenticated_passenger["headers"],
+                ride_id,
+            )
+            assert body["payment"]["status"] == PaymentStatus.CANCELLED
+
+            event = None
+            for _ in range(8):
+                message = websocket.receive_json()
+                if message.get("event") == "payment_updated":
+                    event = message
+                    break
+            assert event is not None
+            assert event["ride_id"] == ride_id
+            assert event["payment_id"] == payment_id
+            assert event["status"] == PaymentStatus.CANCELLED
+    finally:
+        NotificationService.notify_payment_updated = original  # type: ignore[method-assign]
+        manager.driver_connections.clear()
+        manager.passenger_connections.clear()
+
+    assert captured
+    assert captured[-1]["ride_id"] == ride_id
+    assert captured[-1]["payment_id"] == payment_id
+    assert captured[-1]["status"] == PaymentStatus.CANCELLED
+
+    db_session.expire_all()
+    row = db_session.get(Payment, payment_id)
+    assert row.status == PaymentStatus.CANCELLED
+
+
+def test_confirm_cash_does_not_change_commission(
+    authenticated_passenger,
+    authenticated_driver,
+    db_session: Session,
+):
+    db_session.expire_all()
+    db_session.execute(
+        update(DriverWallet)
+        .where(DriverWallet.driver_id == authenticated_driver["user"].id)
+        .values(available_balance=Decimal("40.00"))
+        .execution_options(synchronize_session="fetch")
+    )
+    db_session.commit()
+
+    selected = _select_ride(
+        authenticated_passenger,
+        authenticated_driver,
+        payload=FARE_P40,
+    )
+    body = _complete_selected_ride(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        selected["id"],
+    )
+    assert body["status"] == "completed"
+    payment_id = body["payment"]["id"]
+
+    confirmed = _confirm(
+        authenticated_driver["client"],
+        authenticated_driver["headers"],
+        payment_id,
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["status"] == PaymentStatus.PAID
+
+    db_session.expire_all()
+    entries = _commission_entries(db_session, selected["id"])
+    assert len(entries) == 1
+    assert Decimal(str(entries[0].amount)) == Decimal("-3.20")
+    wallet = (
+        db_session.query(DriverWallet)
+        .filter(DriverWallet.driver_id == authenticated_driver["user"].id)
+        .one()
+    )
+    assert Decimal(str(wallet.available_balance)) == Decimal("36.80")

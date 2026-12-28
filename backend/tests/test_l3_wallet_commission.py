@@ -1,5 +1,5 @@
 """
-L3 wallet + 8% commission: above-P0 operating gate, exactly-once ledger
+L3 wallet + 8% commission: P10 minimum operating gate, exactly-once ledger
 posting, no commission on cancel, no commission cap.
 """
 from __future__ import annotations
@@ -76,8 +76,10 @@ def test_new_driver_wallet_is_seeded_at_p40(
     )
     assert Decimal(str(seed.amount)) == LAUNCH_SEED_AMOUNT
     assert LAUNCH_SEED_AMOUNT == Decimal("40.00")
-    assert MIN_DRIVER_WALLET == Decimal("0.00")
-    assert driver_wallet_meets_minimum(Decimal("0.01")) is True
+    assert MIN_DRIVER_WALLET == Decimal("10.00")
+    assert driver_wallet_meets_minimum(Decimal("9.99")) is False
+    assert driver_wallet_meets_minimum(Decimal("10.00")) is True
+    assert driver_wallet_meets_minimum(Decimal("10.01")) is True
     assert driver_wallet_meets_minimum(Decimal("0.00")) is False
     assert driver_wallet_meets_minimum(Decimal("-0.01")) is False
 
@@ -275,7 +277,7 @@ def test_wallet_negative_cannot_go_online(
     assert response.json()["detail"] == DRIVER_WALLET_BELOW_MINIMUM
 
 
-def test_wallet_above_zero_can_go_online(
+def test_wallet_below_minimum_cannot_go_online(
     authenticated_driver,
     db_session: Session,
 ):
@@ -297,13 +299,14 @@ def test_wallet_above_zero_can_go_online(
         "/drivers/go-online",
         headers=authenticated_driver["headers"],
     )
-    assert response.status_code == 200, response.text
+    assert response.status_code == 400
+    assert response.json()["detail"] == DRIVER_WALLET_BELOW_MINIMUM
+
     db_session.expire_all()
     assert (
         db_session.get(User, authenticated_driver["user"].id).availability_status
-        == "available"
+        != "available"
     )
-
 
 def test_wallet_below_old_p40_still_eligible_to_respond(
     authenticated_passenger,
@@ -405,7 +408,7 @@ def test_wallet_and_performance_endpoints_after_complete(
     )
     assert wallet.status_code == 200
     assert wallet.json()["available_balance"] == 36.8
-    assert wallet.json()["minimum_balance"] == 0.0
+    assert wallet.json()["minimum_balance"] == 10.0
     assert wallet.json()["meets_minimum"] is True
 
     performance = authenticated_driver["client"].get(
@@ -420,7 +423,7 @@ def test_wallet_and_performance_endpoints_after_complete(
     assert body["today_net"] == 36.8
     assert body["commission_rate"] == 0.08
     assert body["wallet_balance"] == 36.8
-    assert body["wallet_minimum"] == 0.0
+    assert body["wallet_minimum"] == 10.0
     assert body["meets_wallet_minimum"] is True
 
 

@@ -15,15 +15,18 @@ import app.models  # noqa: F401  — register all models on Base.metadata
 from app.routers import admin
 from app.routers import driver
 from app.routers import driver_push
+from app.routers import passenger_push
 from app.routers import internal
 from app.routers import passenger
 from app.routers import payment
+from app.routers import notification
 from app.routers import ride_request
 from app.routers import trip
 from app.routers import user
 from app.routers import vehicle
 
 from app.services.notification_service import NotificationService
+from app.services.notification_worker import notification_delivery_loop
 from app.services.ride_offer_expiry_service import RideOfferExpiryService
 from app.services.dpo_reconciliation_service import DPOReconciliationService
 
@@ -121,6 +124,13 @@ async def lifespan(app: FastAPI):
         )
 
     stop_event = asyncio.Event()
+
+    notification_task = asyncio.create_task(
+        notification_delivery_loop(stop_event),
+        name="notification-delivery-loop",
+    )
+    print("Persistent notification worker started.")
+
     expiry_task = None
     disable_sweep = os.getenv(
         "NEXO_DISABLE_RIDE_OFFER_EXPIRY_SWEEP", ""
@@ -161,6 +171,13 @@ async def lifespan(app: FastAPI):
     print("========================================")
 
     stop_event.set()
+    notification_task.cancel()
+    try:
+        await notification_task
+    except asyncio.CancelledError:
+        pass
+
+    print("Persistent notification worker stopped.")
     if expiry_task is not None:
         expiry_task.cancel()
         try:
@@ -202,11 +219,13 @@ app.add_middleware(
 app.include_router(user.router)
 app.include_router(driver.router)
 app.include_router(driver_push.router)
+app.include_router(passenger_push.router)
 app.include_router(passenger.router)
 app.include_router(vehicle.router)
 app.include_router(ride_request.router)
 app.include_router(trip.router)
 app.include_router(payment.router)
+app.include_router(notification.router)
 app.include_router(internal.router)
 # WebSocket Routes
 app.include_router(websocket_router)

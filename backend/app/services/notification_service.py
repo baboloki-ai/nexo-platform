@@ -3,6 +3,9 @@ from collections.abc import Coroutine
 from typing import Any, Literal
 
 from app.websocket.manager import manager
+from app.services.notification_delivery_service import (
+    NotificationDeliveryService,
+)
 
 
 Recipient = Literal["driver", "passenger"]
@@ -101,8 +104,7 @@ class NotificationService:
         recipient: Recipient,
         entity_id: int,
         message: dict,
-    ) -> None:
-
+    ) -> bool:
         print("\n========== NOTIFICATION ==========")
         print("Executing _send()")
         print(f"Recipient : {recipient}")
@@ -110,32 +112,69 @@ class NotificationService:
         print(f"Payload   : {message}")
 
         if recipient == "driver":
+            print("Sending to driver...")
 
-            print("➡ Sending to driver...")
-
-            await manager.send_to_driver(
+            delivered = await manager.send_to_driver(
                 entity_id,
                 message,
             )
 
-            print("✅ Driver send completed.")
+            print(f"Driver delivery result: {delivered}")
             print("==================================\n")
+            return delivered
 
-            return
+        print("Sending to passenger...")
 
-        print("➡ Sending to passenger...")
-
-        await manager.send_to_passenger(
+        delivered = await manager.send_to_passenger(
             entity_id,
             message,
         )
 
-        print("✅ Passenger send completed.")
+        print(f"Passenger delivery result: {delivered}")
         print("==================================\n")
-
+        return delivered
     # ==========================================================
     # RIDE OFFER
     # ==========================================================
+    @staticmethod
+    def _queue_notification(
+        recipient: Recipient,
+        entity_id: int,
+        payload: dict,
+    ) -> None:
+        """
+        Store important notifications for background delivery.
+
+        If database enqueueing fails, fall back to the existing
+        real-time delivery path so the notification is not silently lost.
+        """
+        try:
+            NotificationDeliveryService.enqueue(
+                recipient=recipient,
+                recipient_id=entity_id,
+                payload=payload,
+            )
+
+            print(
+                f"Persistent notification queued: "
+                f"{payload.get('event')} -> {recipient} {entity_id}"
+            )
+
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception(
+                "Could not persist notification. "
+                "Falling back to WebSocket delivery."
+            )
+
+            NotificationService._schedule(
+                NotificationService._send(
+                    recipient,
+                    entity_id,
+                    payload,
+                )
+            )
 
     @staticmethod
     def send_ride_offer(
@@ -262,7 +301,7 @@ class NotificationService:
         driver_id: int,
     ) -> None:
         """
-        Notifies the passenger that a driver
+        Persistently notifies the passenger that a driver
         has accepted the ride.
         """
 
@@ -272,19 +311,16 @@ class NotificationService:
         print(f"Driver    : {driver_id}")
         print("===================================\n")
 
-        NotificationService._schedule(
-            NotificationService._send(
-                "passenger",
-                passenger_id,
-                {
-                    "event": "ride_accepted",
-                    "ride_id": ride_id,
-                    "driver_id": driver_id,
-                    "message": "Your driver has accepted the ride.",
-                },
-            )
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            {
+                "event": "ride_accepted",
+                "ride_id": ride_id,
+                "driver_id": driver_id,
+                "message": "Your driver has accepted the ride.",
+            },
         )
-
     # ==========================================================
     # NO DRIVER AVAILABLE
     # ==========================================================
@@ -295,8 +331,8 @@ class NotificationService:
         ride_id: int,
     ) -> None:
         """
-        Notifies the passenger that dispatch exhausted the eligible
-        driver pool and the ride was terminalized.
+        Persistently notifies the passenger when no driver
+        is available for the ride.
         """
 
         print("\n========== NO DRIVER AVAILABLE ==========")
@@ -304,16 +340,14 @@ class NotificationService:
         print(f"Ride      : {ride_id}")
         print("=========================================\n")
 
-        NotificationService._schedule(
-            NotificationService._send(
-                "passenger",
-                passenger_id,
-                {
-                    "event": "no_driver_available",
-                    "ride_id": ride_id,
-                    "message": "No drivers are available for your ride.",
-                },
-            )
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            {
+                "event": "no_driver_available",
+                "ride_id": ride_id,
+                "message": "No drivers are available for your ride.",
+            },
         )
 
     # ==========================================================
@@ -333,24 +367,23 @@ class NotificationService:
         pickup_distance_km: float | None,
         pickup_eta_seconds: int | None,
     ) -> None:
-        NotificationService._schedule(
-            NotificationService._send(
-                "driver",
-                driver_id,
-                {
-                    "event": "marketplace_request_created",
-                    "event_id": event_id,
-                    "ride_id": ride_id,
-                    "passenger_offer_version": passenger_offer_version,
-                    "passenger_current_offer": passenger_current_offer,
-                    "pickup": pickup,
-                    "destination": destination,
-                    "trip_distance_km": trip_distance_km,
-                    "pickup_distance_km": pickup_distance_km,
-                    "pickup_eta_seconds": pickup_eta_seconds,
-                },
-            )
+        NotificationService._queue_notification(
+            "driver",
+            driver_id,
+            {
+                "event": "marketplace_request_created",
+                "event_id": event_id,
+                "ride_id": ride_id,
+                "passenger_offer_version": passenger_offer_version,
+                "passenger_current_offer": passenger_current_offer,
+                "pickup": pickup,
+                "destination": destination,
+                "trip_distance_km": trip_distance_km,
+                "pickup_distance_km": pickup_distance_km,
+                "pickup_eta_seconds": pickup_eta_seconds,
+            },
         )
+
         try:
             from app.services.push_notification_service import (
                 PushNotificationService,
@@ -361,8 +394,7 @@ class NotificationService:
                 ride_id=ride_id,
             )
         except Exception as exc:
-            print(f"⚠️ Ride-request push failed: {exc}")
-
+            print(f"Ride-request push failed: {exc}")
     @staticmethod
     def notify_passenger_offer_updated(
         driver_id: int,
@@ -372,19 +404,17 @@ class NotificationService:
         passenger_current_offer: float | None,
         action: str,
     ) -> None:
-        NotificationService._schedule(
-            NotificationService._send(
-                "driver",
-                driver_id,
-                {
-                    "event": "passenger_offer_updated",
-                    "event_id": event_id,
-                    "ride_id": ride_id,
-                    "passenger_offer_version": passenger_offer_version,
-                    "passenger_current_offer": passenger_current_offer,
-                    "action": action,
-                },
-            )
+        NotificationService._queue_notification(
+            "driver",
+            driver_id,
+            {
+                "event": "passenger_offer_updated",
+                "event_id": event_id,
+                "ride_id": ride_id,
+                "passenger_offer_version": passenger_offer_version,
+                "passenger_current_offer": passenger_current_offer,
+                "action": action,
+            },
         )
 
     @staticmethod
@@ -408,24 +438,23 @@ class NotificationService:
                 if hasattr(driver_identity, "model_dump")
                 else driver_identity
             )
-        NotificationService._schedule(
-            NotificationService._send(
-                "passenger",
-                passenger_id,
-                {
-                    "event": "driver_response_received",
-                    "event_id": event_id,
-                    "ride_id": ride_id,
-                    "passenger_offer_version": passenger_offer_version,
-                    "response_id": response_id,
-                    "driver_id": driver_id,
-                    "response_type": response_type,
-                    "amount": amount,
-                    "pickup_distance_km": pickup_distance_km,
-                    "pickup_eta_seconds": pickup_eta_seconds,
-                    "driver": identity,
-                },
-            )
+
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            {
+                "event": "driver_response_received",
+                "event_id": event_id,
+                "ride_id": ride_id,
+                "passenger_offer_version": passenger_offer_version,
+                "response_id": response_id,
+                "driver_id": driver_id,
+                "response_type": response_type,
+                "amount": amount,
+                "pickup_distance_km": pickup_distance_km,
+                "pickup_eta_seconds": pickup_eta_seconds,
+                "driver": identity,
+            },
         )
 
     @staticmethod
@@ -445,13 +474,18 @@ class NotificationService:
             "response_id": response_id,
             "driver_id": driver_id,
         }
-        NotificationService._schedule(
-            NotificationService._send("passenger", passenger_id, payload)
-        )
-        NotificationService._schedule(
-            NotificationService._send("driver", driver_id, payload)
+
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            payload,
         )
 
+        NotificationService._queue_notification(
+            "driver",
+            driver_id,
+            payload,
+        )
     @staticmethod
     def notify_driver_response_expired(
         passenger_id: int,
@@ -469,13 +503,18 @@ class NotificationService:
             "response_id": response_id,
             "driver_id": driver_id,
         }
-        NotificationService._schedule(
-            NotificationService._send("passenger", passenger_id, payload)
-        )
-        NotificationService._schedule(
-            NotificationService._send("driver", driver_id, payload)
+
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            payload,
         )
 
+        NotificationService._queue_notification(
+            "driver",
+            driver_id,
+            payload,
+        )
     @staticmethod
     def notify_ride_agreed(
         passenger_id: int,
@@ -486,22 +525,56 @@ class NotificationService:
         agreed_fare: float | None,
         response_id: int,
     ) -> None:
-        NotificationService._schedule(
-            NotificationService._send(
-                "passenger",
-                passenger_id,
-                {
-                    "event": "ride_agreed",
-                    "event_id": event_id,
-                    "ride_id": ride_id,
-                    "passenger_offer_version": passenger_offer_version,
-                    "driver_id": driver_id,
-                    "agreed_fare": agreed_fare,
-                    "response_id": response_id,
-                },
-            )
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            {
+                "event": "ride_agreed",
+                "event_id": event_id,
+                "ride_id": ride_id,
+                "passenger_offer_version": passenger_offer_version,
+                "driver_id": driver_id,
+                "agreed_fare": agreed_fare,
+                "response_id": response_id,
+            },
+        )
+    @staticmethod
+    def queue_payment_updated(
+        db,
+        passenger_id: int,
+        driver_id: int | None,
+        ride_id: int,
+        payment_id: int,
+        status: str,
+    ) -> None:
+        """
+        Queue payment notifications inside the caller's
+        existing database transaction.
+
+        Does not commit or rollback. The calling service
+        owns the transaction.
+        """
+        payload = {
+            "event": "payment_updated",
+            "ride_id": ride_id,
+            "payment_id": payment_id,
+            "status": status,
+        }
+
+        NotificationDeliveryService.enqueue_in_session(
+            db=db,
+            recipient="passenger",
+            recipient_id=passenger_id,
+            payload=payload,
         )
 
+        if driver_id is not None:
+            NotificationDeliveryService.enqueue_in_session(
+                db=db,
+                recipient="driver",
+                recipient_id=driver_id,
+                payload=payload,
+            )
     @staticmethod
     def notify_payment_updated(
         passenger_id: int,
@@ -516,14 +589,19 @@ class NotificationService:
             "payment_id": payment_id,
             "status": status,
         }
-        NotificationService._schedule(
-            NotificationService._send("passenger", passenger_id, payload)
-        )
-        if driver_id is not None:
-            NotificationService._schedule(
-                NotificationService._send("driver", driver_id, payload)
-            )
 
+        NotificationService._queue_notification(
+            "passenger",
+            passenger_id,
+            payload,
+        )
+
+        if driver_id is not None:
+            NotificationService._queue_notification(
+                "driver",
+                driver_id,
+                payload,
+            )
     @staticmethod
     def notify_marketplace_request_closed(
         driver_id: int,

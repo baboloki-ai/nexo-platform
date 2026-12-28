@@ -64,6 +64,7 @@ export type RideCreate = {
   destination_latitude: number
   destination_longitude: number
   proposed_fare: number
+  payment_method?: 'cash' | 'online_card'
 }
 
 export type FareQuote = {

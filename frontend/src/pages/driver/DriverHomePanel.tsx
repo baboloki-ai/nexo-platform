@@ -65,8 +65,8 @@ export function DriverHomePanel() {
     goOfflineNow,
     sendLocationNow,
     useLiveGps,
-    useDemoGps: startDemoGps,
-    enableDemoGps,    addVehicle,
+    enableDemoGps,
+    addVehicle,
   } = useDriver()
   const [vehicleForm, setVehicleForm] = useState<VehicleCreate>(emptyVehicle)
   const [wallet, setWallet] = useState<DriverWallet | null>(null)
@@ -146,7 +146,7 @@ export function DriverHomePanel() {
             <p className="muted">
               You cannot go online or receive passenger requests until an
               approved operator marks your account as verified. Wallet balance
-              must be above P{MIN_DRIVER_WALLET}. An approved vehicle is
+              must be at least P{MIN_DRIVER_WALLET}. An approved vehicle is
               also required before you can go online.
             </p>
           </div>
@@ -166,11 +166,11 @@ export function DriverHomePanel() {
             {walletBelowMinimum ? (
               <>
                 <p>
-                  Your wallet balance is zero or negative. Contact NEXO support
+                  Your wallet balance is below the minimum operating balance of P10.00. Contact NURU support
                   to top up before going online.
                 </p>
                 <Link to="/driver/performance" className="btn btn-secondary">
-                  Contact NEXO Support
+                  Contact NURU Support
                 </Link>
               </>
             ) : null}
@@ -341,7 +341,7 @@ export function DriverHomePanel() {
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() => void startDemoGps().catch(() => undefined)}
+              onClick={() => void enableDemoGps().catch(() => undefined)}
             >
               Use Gaborone fallback
             </Button>

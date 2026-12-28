@@ -1,7 +1,8 @@
+import asyncio
 from typing import Dict
 
 from fastapi import WebSocket
-
+from app import config
 
 class ConnectionManager:
     """
@@ -57,30 +58,25 @@ class ConnectionManager:
         self,
         driver_id: int,
         message: dict
-    ):
-        print("\n========== DRIVER MESSAGE ==========")
-        print(f"Target Driver  : {driver_id}")
-        print(f"Payload        : {message}")
-        print(f"Connected      : {list(self.driver_connections.keys())}")
-        print(f"Manager ID    : {id(self)}")
+    ) -> bool:
         websocket = self.driver_connections.get(driver_id)
 
         if websocket is None:
-            print("❌ Driver is NOT connected.")
-            print("====================================\n")
-            return
+            print(f"Driver {driver_id} is not connected.")
+            return False
 
         try:
-            print("📤 Sending JSON to driver...")
-            await websocket.send_json(message)
-            print(f"✅ Message successfully sent to Driver {driver_id}")
-            print("====================================\n")
+            await asyncio.wait_for(
+                websocket.send_json(message),
+                timeout=config.WEBSOCKET_SEND_TIMEOUT_SECONDS,
+            )
+            print(f"Message successfully sent to Driver {driver_id}")
+            return True
 
-        except Exception as e:
-            print(f"❌ Failed sending to Driver {driver_id}")
-            print(f"Exception      : {repr(e)}")
-            print("Removing stale WebSocket connection...")
+        except Exception as exc:
+            print(f"Failed sending to Driver {driver_id}: {repr(exc)}")
             self.disconnect_driver(driver_id, websocket)
+            return False
 
     # ==========================================================
     # Passenger Connections
@@ -123,30 +119,23 @@ class ConnectionManager:
         self,
         passenger_id: int,
         message: dict
-    ):
-        print("\n========== PASSENGER MESSAGE ==========")
-        print(f"Target Passenger : {passenger_id}")
-        print(f"Payload          : {message}")
-        print(f"Connected        : {list(self.passenger_connections.keys())}")
-
+    ) -> bool:
         websocket = self.passenger_connections.get(passenger_id)
 
         if websocket is None:
-            print("❌ Passenger is NOT connected.")
-            print("=======================================\n")
-            return
+            print(f"Passenger {passenger_id} is not connected.")
+            return False
 
         try:
-            print("📤 Sending JSON to passenger...")
-            await websocket.send_json(message)
-            print(f"✅ Message successfully sent to Passenger {passenger_id}")
-            print("=======================================\n")
+            await asyncio.wait_for(
+               websocket.send_json(message),
+               timeout=config.WEBSOCKET_SEND_TIMEOUT_SECONDS,
+)
+            print(f"Message successfully sent to Passenger {passenger_id}")
+            return True
 
-        except Exception as e:
-            print(f"❌ Failed sending to Passenger {passenger_id}")
-            print(f"Exception        : {repr(e)}")
-            print("Removing stale WebSocket connection...")
+        except Exception as exc:
+            print(f"Failed sending to Passenger {passenger_id}: {repr(exc)}")
             self.disconnect_passenger(passenger_id, websocket)
-
-
+            return False
 manager = ConnectionManager()

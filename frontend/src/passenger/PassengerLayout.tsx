@@ -7,7 +7,14 @@ import { PassengerProvider } from './PassengerContext'
 import { usePassenger } from './usePassenger'
 
 function PassengerShell() {
-  const { profile, socketStatus, error, info, setError } = usePassenger()
+    const {
+    profile,
+    socketStatus,
+    error,
+    info,
+    setError,
+    unreadNotificationCount,
+  } = usePassenger()
 
   return (
     <div className="app-shell">
@@ -21,6 +28,11 @@ function PassengerShell() {
                 { to: '/passenger', label: 'Home', end: true },
                 { to: '/passenger/request', label: 'Request' },
                 { to: '/passenger/history', label: 'History' },
+                {
+                  to: '/passenger/notifications',
+                  label: 'Notifications',
+                  badge: unreadNotificationCount,
+                },
               ]
             : []
         }

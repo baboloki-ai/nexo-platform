@@ -27,7 +27,7 @@ from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.services.marketplace_service import MarketplaceService
 from app.services.notification_service import NotificationService
-from app.config import RIDE_OFFER_TTL_SECONDS
+from app.config import RIDE_OFFER_TTL_SECONDS, WEB_PUSH_TIMEOUT_SECONDS
 from app.services.push_notification_service import (
     PushNotificationService,
     send_web_push,
@@ -254,11 +254,9 @@ def test_push_failure_does_not_break_websocket_or_ride_creation(
         "send_ride_request",
         side_effect=RuntimeError("push provider down"),
     ):
-        with patch.object(
-            NotificationService,
-            "_schedule",
-            side_effect=lambda coro: coro.close(),
-        ) as scheduled:
+        with patch(
+            "app.services.notification_service.NotificationDeliveryService.enqueue"
+        ) as queued:
             created = create_pending_ride(
                 authenticated_passenger["client"],
                 authenticated_passenger["headers"],
@@ -266,7 +264,8 @@ def test_push_failure_does_not_break_websocket_or_ride_creation(
 
     assert created["status"] == "pending"
     assert created["accepted_driver_id"] is None
-    assert scheduled.called
+    assert queued.called
+
     db_session.expire_all()
     ride = db_session.get(RideRequest, created["id"])
     assert ride is not None
@@ -299,7 +298,6 @@ def test_push_delivery_exception_does_not_prevent_ride_creation(
     assert ride.status == "pending"
     assert ride.accepted_driver_id is None
 
-
 def test_unregistered_driver_uses_websocket_and_polling_only(
     authenticated_passenger,
     authenticated_driver,
@@ -311,18 +309,17 @@ def test_unregistered_driver_uses_websocket_and_polling_only(
     with patch(
         "app.services.push_notification_service.send_web_push"
     ) as send_push:
-        with patch.object(
-            NotificationService,
-            "_schedule",
-            side_effect=lambda coro: coro.close(),
-        ) as scheduled:
+        with patch(
+            "app.services.notification_service.NotificationDeliveryService.enqueue"
+        ) as queued:
             created = create_pending_ride(
                 authenticated_passenger["client"],
                 authenticated_passenger["headers"],
             )
 
     assert send_push.call_count == 0
-    assert scheduled.called
+    assert queued.called
+
     listed = client.get("/drivers/requests", headers=headers)
     assert listed.status_code == 200
     ride_ids = {item["ride_id"] for item in listed.json()}
@@ -474,6 +471,7 @@ def test_send_web_push_sets_non_zero_ttl_and_high_urgency():
     assert webpush_fn.call_count == 1
     kwargs = webpush_fn.call_args.kwargs
     assert kwargs["ttl"] == RIDE_OFFER_TTL_SECONDS
+    assert kwargs["timeout"] == WEB_PUSH_TIMEOUT_SECONDS
     assert kwargs["ttl"] > 0
     assert kwargs["headers"]["Urgency"] == "high"
     assert kwargs["vapid_claims"]["sub"] == "mailto:nexo-test@localhost"

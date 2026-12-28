@@ -36,6 +36,7 @@ def send_web_push(*, subscription_info: dict[str, Any], payload: str) -> Any:
             data=payload,
             vapid_private_key=config.VAPID_PRIVATE_KEY,
             vapid_claims={"sub": config.VAPID_CLAIM_EMAIL},
+            timeout=config.WEB_PUSH_TIMEOUT_SECONDS,
             ttl=config.RIDE_OFFER_TTL_SECONDS,
             headers={"Urgency": "high"},
         )

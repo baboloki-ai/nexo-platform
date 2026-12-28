@@ -17,7 +17,7 @@ function ledgerLabel(entryType: string): string {
     case 'credit':
       return 'Credit / top-up'
     case 'commission':
-      return 'NEXO commission (8%)'
+      return 'NURU commission (8%)'
     default:
       return entryType
   }
@@ -60,7 +60,7 @@ export function DriverPerformancePage() {
         <p className="eyebrow">Performance</p>
         <h2>Today and wallet</h2>
         <p className="muted">
-          Gross is the agreed cash fare. NEXO commission (8%) is deducted from
+          Gross is the agreed cash fare. NURU commission (8%) is deducted from
           the wallet after a completed trip. Net is gross minus that commission.
         </p>
       </Card>
@@ -73,21 +73,21 @@ export function DriverPerformancePage() {
         {wallet && !wallet.meets_minimum ? (
           <div className="verify-banner">
             <p>
-              Your wallet balance is zero or negative. Contact
-              NEXO support to top up before going online.
+              Your wallet balance is below the minimum operating balance of {formatCurrency(MIN_DRIVER_WALLET)}. Contact
+              NURU support to top up before going online.
             </p>
           </div>
         ) : (
           <p className="muted">Ready for marketplace requests.</p>
         )}
         <Button variant="secondary" onClick={() => setShowTopUp((open) => !open)}>
-          Contact NEXO Support
+          Contact NURU Support
         </Button>
         {showTopUp ? (
           <div className="top-up-note">
-            <p className="eyebrow">Contact NEXO Support</p>
+            <p className="eyebrow">Contact NURU Support</p>
             <p>
-              Contact NEXO support to top up this wallet. There is no in-app
+              Contact NURU support to top up this wallet. There is no in-app
               payment or card checkout in this pilot.
             </p>
             <p className="muted">
@@ -108,7 +108,7 @@ export function DriverPerformancePage() {
             <dd>{formatCurrency(performance?.today_gross ?? 0)}</dd>
           </div>
           <div>
-            <dt>NEXO commission (8%)</dt>
+            <dt>NURU commission (8%)</dt>
             <dd>{formatCurrency(performance?.today_commission ?? 0)}</dd>
           </div>
           <div>

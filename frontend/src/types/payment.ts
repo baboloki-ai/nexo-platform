@@ -12,6 +12,7 @@ export type PaymentStatusValue =
 
 export const PaymentMethod = {
   CASH: 'cash',
+  ONLINE_CARD: 'online_card',
 } as const
 
 export type PaymentMethodValue = (typeof PaymentMethod)[keyof typeof PaymentMethod]
@@ -25,6 +26,11 @@ export type Payment = {
   status: string
   paid_at: string | null
   settlement_status: string
+}
+
+export type PaymentCheckoutResponse = {
+  payment: Payment
+  checkout_url: string
 }
 
 export function formatPaymentAmount(amount: number): string {

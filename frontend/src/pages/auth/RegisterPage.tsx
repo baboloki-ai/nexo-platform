@@ -68,7 +68,7 @@ export function RegisterPage() {
         <div className="auth-brand-panel-inner">
           <span className="auth-hero-mark">N</span>
           <div className="auth-brand-copyblock">
-            <p className="auth-hero-name">NEXO</p>
+            <p className="auth-hero-name">NURU</p>
             <p className="auth-hero-place">Rides in Gaborone</p>
             <p className="auth-hero-copy">
               Direct city travel — considered from the moment you request to the moment you arrive.
@@ -80,12 +80,12 @@ export function RegisterPage() {
         <div className="brand-lockup">
           <span className="brand-mark">N</span>
           <div>
-            <p className="brand-name">NEXO</p>
+            <p className="brand-name">NURU</p>
             <p className="brand-sub">Rides in Gaborone</p>
           </div>
         </div>
         <div className="auth-intro">
-          <p className="eyebrow">Join NEXO</p>
+          <p className="eyebrow">Join NURU</p>
           <h1 className="auth-title">Create an account</h1>
           <p className="muted">Passenger or driver — start riding in Gaborone.</p>
         </div>

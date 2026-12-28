@@ -59,7 +59,7 @@ export function DriverDemandPage() {
         <p className="eyebrow">Demand</p>
         <h2>Gaborone activity</h2>
         <p className="muted">
-          Real NEXO pickups from the last {demand?.window_minutes ?? 60} minutes.
+          Real NURU pickups from the last {demand?.window_minutes ?? 60} minutes.
           Empty cells mean no requests in that window.
         </p>
       </Card>

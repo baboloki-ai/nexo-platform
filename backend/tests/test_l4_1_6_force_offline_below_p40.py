@@ -1,10 +1,9 @@
 """
-L4.1.6: force a driver offline when commission leaves the wallet at P0
-or negative.
+L4.1.6: force a driver offline when commission leaves the wallet below P10.
 
 Ride completion itself does not change availability. The existing 8%
-commission, ledger posting, and marketplace/go-online above-P0 rules stay
-as-is.
+commission and ledger posting remain unchanged. Drivers require at least
+P10.00 to go online and remain eligible.
 """
 from __future__ import annotations
 
@@ -81,7 +80,6 @@ def _complete_selected_ride(client, headers, ride_id: int) -> dict:
     assert complete.status_code == 200, complete.text
     return complete.json()
 
-
 def _complete_ride_from_wallet(
     authenticated_passenger,
     authenticated_driver,
@@ -89,7 +87,12 @@ def _complete_ride_from_wallet(
     start_balance: Decimal,
     fare: Decimal = FARE_P40,
 ) -> dict:
-    _set_wallet(db_session, authenticated_driver["user"].id, start_balance)
+    _set_wallet(
+        db_session,
+        authenticated_driver["user"].id,
+        max(start_balance, MIN_DRIVER_WALLET),
+    )
+
     selected = advance_to_accepted(
         authenticated_passenger["client"],
         authenticated_passenger["headers"],
@@ -100,6 +103,9 @@ def _complete_ride_from_wallet(
     )
 
     payment_id = selected["payment"]["id"]
+
+    # Simulate the wallet balance changing during the active ride.
+    _set_wallet(db_session, authenticated_driver["user"].id, start_balance)
 
     body = _complete_selected_ride(
         authenticated_driver["client"],
@@ -186,9 +192,11 @@ def _snapshot_passenger(db_session: Session, passenger_id: int) -> dict:
 
 def test_commission_rate_is_still_eight_percent():
     assert COMMISSION_RATE == Decimal("0.08")
-    assert MIN_DRIVER_WALLET == Decimal("0.00")
+    assert MIN_DRIVER_WALLET == Decimal("10.00")
     assert calculate_commission(FARE_P40) == COMMISSION_P40
-    assert driver_wallet_meets_minimum(Decimal("0.01")) is True
+    assert driver_wallet_meets_minimum(Decimal("9.99")) is False
+    assert driver_wallet_meets_minimum(Decimal("10.00")) is True
+    assert driver_wallet_meets_minimum(Decimal("10.01")) is True
     assert driver_wallet_meets_minimum(Decimal("0.00")) is False
 
 
@@ -226,7 +234,7 @@ def test_commission_to_zero_forces_available_driver_offline(
         ZERO_START,
     )
     expected_balance = ZERO_START - COMMISSION_P40
-    assert expected_balance == MIN_DRIVER_WALLET
+    assert expected_balance == Decimal("0.00")
     assert not driver_wallet_meets_minimum(expected_balance)
     assert body["status"] == RideStatus.COMPLETED
     assert Decimal(str(_wallet_row(db_session, driver_id).available_balance)) == (
@@ -241,7 +249,8 @@ def test_already_offline_driver_stays_offline_when_wallet_hits_zero(
     db_session: Session,
 ):
     driver_id = authenticated_driver["user"].id
-    _set_wallet(db_session, driver_id, ZERO_START)
+    _set_wallet(db_session, driver_id, MIN_DRIVER_WALLET)
+
     selected = advance_to_accepted(
         authenticated_passenger["client"],
         authenticated_passenger["headers"],
@@ -250,8 +259,12 @@ def test_already_offline_driver_stays_offline_when_wallet_hits_zero(
         driver_id,
         payload=_fare_payload(float(FARE_P40)),
     )
+
+    _set_wallet(db_session, driver_id, ZERO_START)
+
     headers = authenticated_driver["headers"]
     client = authenticated_driver["client"]
+
     assert client.put(f"/rides/{selected['id']}/arrive", headers=headers).status_code == 200
     assert client.put(
         f"/rides/{selected['id']}/driver-arrived",
@@ -263,18 +276,19 @@ def test_already_offline_driver_stays_offline_when_wallet_hits_zero(
     driver = _driver_row(db_session, driver_id)
     driver.availability_status = "offline"
     db_session.commit()
+
     assert _driver_row(db_session, driver_id).availability_status == "offline"
 
     complete = client.put(f"/rides/{selected['id']}/complete", headers=headers)
     assert complete.status_code == 200, complete.text
+
     db_session.expire_all()
     assert Decimal(str(_wallet_row(db_session, driver_id).available_balance)) == (
-        MIN_DRIVER_WALLET
+        Decimal("0.00")
     )
     assert _driver_row(db_session, driver_id).availability_status == "offline"
 
-
-def test_one_thebe_after_commission_does_not_force_offline(
+def test_one_thebe_after_commission_forces_offline(
     authenticated_passenger,
     authenticated_driver,
     db_session: Session,
@@ -288,9 +302,9 @@ def test_one_thebe_after_commission_does_not_force_offline(
     )
     remaining = Decimal(str(_wallet_row(db_session, driver_id).available_balance))
     assert remaining == Decimal("0.01")
-    assert driver_wallet_meets_minimum(remaining)
+    assert not driver_wallet_meets_minimum(remaining)
     assert body["status"] == RideStatus.COMPLETED
-    assert _driver_row(db_session, driver_id).availability_status == "available"
+    assert _driver_row(db_session, driver_id).availability_status == "offline"
 
 
 def test_commission_to_negative_forces_available_driver_offline(
@@ -348,7 +362,7 @@ def test_force_offline_does_not_mutate_unrelated_state(
 ):
     driver_id = authenticated_driver["user"].id
     passenger = authenticated_passenger["passenger"]
-    _set_wallet(db_session, driver_id, ZERO_START)
+    _set_wallet(db_session, driver_id, MIN_DRIVER_WALLET)
     selected = advance_to_accepted(
         authenticated_passenger["client"],
         authenticated_passenger["headers"],
@@ -357,6 +371,7 @@ def test_force_offline_does_not_mutate_unrelated_state(
         driver_id,
         payload=_fare_payload(float(FARE_P40)),
     )
+    _set_wallet(db_session, driver_id, ZERO_START)
     headers = authenticated_driver["headers"]
     client = authenticated_driver["client"]
     assert client.put(f"/rides/{selected['id']}/arrive", headers=headers).status_code == 200
@@ -399,7 +414,7 @@ def test_zero_after_commission_cannot_go_online(
     )
     driver_id = authenticated_driver["user"].id
     assert Decimal(str(_wallet_row(db_session, driver_id).available_balance)) == (
-        MIN_DRIVER_WALLET
+        Decimal("0.00")
     )
     assert _driver_row(db_session, driver_id).availability_status == "offline"
 
@@ -425,7 +440,7 @@ def test_zero_after_commission_excluded_from_marketplace(
     )
     driver_id = authenticated_driver["user"].id
     assert Decimal(str(_wallet_row(db_session, driver_id).available_balance)) == (
-        MIN_DRIVER_WALLET
+        Decimal("0.00")
     )
 
     db_session.expire_all()
@@ -485,6 +500,6 @@ def test_offline_transition_is_from_wallet_not_completion(
     )
     assert below["status"] == RideStatus.COMPLETED
     assert Decimal(str(_wallet_row(db_session, driver_id).available_balance)) == (
-        MIN_DRIVER_WALLET
+        Decimal("0.00")
     )
     assert _driver_row(db_session, driver_id).availability_status == "offline"

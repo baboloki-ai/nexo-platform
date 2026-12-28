@@ -8,6 +8,7 @@ export type HeaderNavItem = {
   to: string
   label: string
   end?: boolean
+  badge?: number
 }
 
 export function AppHeader({
@@ -30,7 +31,7 @@ export function AppHeader({
       <div className="brand-lockup">
         <span className="brand-mark">N</span>
         <div>
-          <p className="brand-name">NEXO</p>
+          <p className="brand-name">NURU</p>
           <p className="brand-sub">{title}</p>
         </div>
       </div>
@@ -46,6 +47,11 @@ export function AppHeader({
               }
             >
               {item.label}
+              {item.badge && item.badge > 0 ? (
+                <span className="nav-badge">
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              ) : null}
             </NavLink>
           ))}
         </nav>

@@ -356,7 +356,7 @@ def test_zero_wallet_still_blocks_go_online(
         authenticated_driver["headers"],
     )
     assert response.status_code == 400
-    assert "P0" in response.json()["detail"]
+    assert "P10.00" in response.json()["detail"]
     db_session.expire_all()
     assert db_session.get(User, driver.id).availability_status == "offline"
     wallet = (

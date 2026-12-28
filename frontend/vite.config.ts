@@ -23,6 +23,7 @@ export default defineConfig({
       '/trips': httpProxy,
       '/internal': httpProxy,
       '/payments': httpProxy,
+      '/notifications': httpProxy,
       '/ws': {
         target: backend,
         changeOrigin: true,

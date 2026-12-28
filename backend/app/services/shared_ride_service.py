@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -31,6 +33,7 @@ class SharedRideService:
 
     DESTINATION_MATCH_KM = 1.0
     PICKUP_MATCH_KM = 5.0
+    MAX_CANDIDATE_AGE = timedelta(minutes=30)
 
     @staticmethod
     def find_candidates(
@@ -65,6 +68,8 @@ class SharedRideService:
                 RideRequest.destination_longitude.is_not(None),
                 RideRequest.pickup_latitude.is_not(None),
                 RideRequest.pickup_longitude.is_not(None),
+                RideRequest.requested_at
+                >= datetime.utcnow() - SharedRideService.MAX_CANDIDATE_AGE,
             )
             .order_by(RideRequest.requested_at.asc())
             .all()
@@ -106,16 +111,21 @@ class SharedRideService:
     ) -> RideRequest:
         try:
             current_ride = SharedRideService._lock_ride(db, ride_id)
+
             if current_ride is None:
                 raise HTTPException(status_code=404, detail=_RIDE_NOT_FOUND)
+
             if current_ride.status != RideStatus.IN_PROGRESS:
                 raise HTTPException(status_code=400, detail=_RIDE_NOT_IN_PROGRESS)
+
             if current_ride.accepted_driver_id != current_user.id:
                 raise HTTPException(status_code=403, detail=_NOT_ASSIGNED_DRIVER)
 
             candidate = SharedRideService._lock_ride(db, candidate_id)
+
             if candidate is None:
                 raise HTTPException(status_code=404, detail=_CANDIDATE_NOT_FOUND)
+
             if not SharedRideService._candidate_is_open(candidate):
                 raise HTTPException(status_code=400, detail=_CANDIDATE_NOT_ELIGIBLE)
 
@@ -127,12 +137,15 @@ class SharedRideService:
                     current_user,
                 )
             }
+
             if candidate.id not in eligible_ids:
                 raise HTTPException(status_code=400, detail=_CANDIDATE_NOT_ELIGIBLE)
 
             current_ride.shared_ride_with_id = candidate.id
             current_ride.shared_ride_consent = False
+
             db.commit()
+
         except HTTPException:
             db.rollback()
             raise
@@ -149,6 +162,7 @@ class SharedRideService:
     ) -> RideRequest:
         try:
             current_ride = SharedRideService._lock_ride(db, ride_id)
+
             if current_ride is None:
                 raise HTTPException(status_code=404, detail=_RIDE_NOT_FOUND)
 
@@ -157,8 +171,10 @@ class SharedRideService:
                 current_ride,
                 current_user,
             )
+
             if current_ride.status != RideStatus.IN_PROGRESS:
                 raise HTTPException(status_code=400, detail=_RIDE_NOT_IN_PROGRESS)
+
             if current_ride.shared_ride_with_id is None:
                 raise HTTPException(status_code=400, detail=_CONSENT_UNAVAILABLE)
 
@@ -169,9 +185,11 @@ class SharedRideService:
                 SharedRideService._accept_shared_candidate(db, current_ride)
 
             db.commit()
+
         except HTTPException:
             db.rollback()
             raise
+
         except IntegrityError as exc:
             db.rollback()
             raise HTTPException(
@@ -210,6 +228,9 @@ class SharedRideService:
             candidate.status != RideStatus.PENDING
             or candidate.accepted_driver_id is not None
             or candidate.is_next_ride
+            or candidate.requested_at is None
+            or candidate.requested_at
+            < datetime.utcnow() - SharedRideService.MAX_CANDIDATE_AGE
             or (
                 candidate.shared_ride_with_id is not None
                 and candidate.shared_ride_with_id != current_ride.id
@@ -226,6 +247,7 @@ class SharedRideService:
         candidate.status = RideStatus.ACCEPTED
         candidate.shared_ride_with_id = current_ride.id
         candidate.shared_ride_consent = True
+
     @staticmethod
     def _candidate_is_open(candidate: RideRequest) -> bool:
         return (
@@ -246,11 +268,13 @@ class SharedRideService:
             .filter(Passenger.user_id == current_user.id)
             .first()
         )
+
         if passenger is None:
             raise HTTPException(
                 status_code=404,
                 detail=_PASSENGER_PROFILE_NOT_FOUND,
             )
+
         if ride.passenger_id != passenger.id:
             raise HTTPException(status_code=403, detail=_NOT_RIDE_PASSENGER)
 
@@ -262,4 +286,3 @@ class SharedRideService:
             .with_for_update()
             .first()
         )
-

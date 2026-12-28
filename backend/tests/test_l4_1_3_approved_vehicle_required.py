@@ -393,7 +393,7 @@ def test_zero_wallet_still_blocks_go_online(
         authenticated_driver["headers"],
     )
     assert response.status_code == 400
-    assert "P0" in response.json()["detail"]
+    assert "P10.00" in response.json()["detail"]
     _assert_offline_and_vehicle_unchanged(
         db_session,
         driver_id=driver.id,

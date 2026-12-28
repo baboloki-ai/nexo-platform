@@ -11,7 +11,7 @@ export function SystemRideMessage({
     <div className="stack">
       {messages.map((message, index) => (
         <article key={`${message.body}-${index}`} className="system-message">
-          <p className="eyebrow">{message.label ?? 'NEXO system message'}</p>
+          <p className="eyebrow">{message.label ?? 'NURU system message'}</p>
           <p className="system-message-body">{message.body}</p>
           <p className="muted">
             Automatically generated. The driver did not type this.

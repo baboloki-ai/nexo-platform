@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.database.dependencies import get_db
 from app.models.driver_push_subscription import DriverPushSubscription
+from app.models.passenger_push_subscription import PassengerPushSubscription
 from app.models.user import User
 from app.schemas.push import (
     PushSubscriptionDelete,
@@ -44,6 +45,11 @@ def register_push_subscription(
     auth = payload.keys.auth.strip()
     if not endpoint or not p256dh or not auth:
         raise HTTPException(status_code=400, detail="Invalid push subscription.")
+
+    # Transfer this browser endpoint away from a previously signed-in passenger.
+    db.query(PassengerPushSubscription).filter(
+        PassengerPushSubscription.endpoint == endpoint
+    ).delete(synchronize_session=False)
 
     now = datetime.utcnow()
     existing = (

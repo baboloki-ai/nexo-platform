@@ -39,7 +39,7 @@ export function LoginPage() {
         <div className="auth-brand-panel-inner">
           <span className="auth-hero-mark">N</span>
           <div className="auth-brand-copyblock">
-            <p className="auth-hero-name">NEXO</p>
+            <p className="auth-hero-name">NURU</p>
             <p className="auth-hero-place">Rides in Gaborone</p>
             <p className="auth-hero-copy">
               Direct city travel — considered from the moment you request to the moment you arrive.
@@ -51,7 +51,7 @@ export function LoginPage() {
         <div className="brand-lockup">
           <span className="brand-mark">N</span>
           <div>
-            <p className="brand-name">NEXO</p>
+            <p className="brand-name">NURU</p>
             <p className="brand-sub">Rides in Gaborone</p>
           </div>
         </div>
@@ -86,7 +86,7 @@ export function LoginPage() {
           </Button>
         </form>
         <p className="auth-footer">
-          New to NEXO? <Link to="/register">Create an account</Link>
+          New to NURU? <Link to="/register">Create an account</Link>
         </p>
       </div>
     </div>

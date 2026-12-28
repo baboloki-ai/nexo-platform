@@ -10,8 +10,8 @@ function BootScreen() {
     return (
       <div className="boot-screen">
         <span className="brand-mark">N</span>
-        <p className="brand-name">NEXO</p>
-        <p>Restoring your NEXO session…</p>
+        <p className="brand-name">NURU</p>
+        <p>Restoring your NURU session…</p>
       </div>
     )
   }
@@ -20,7 +20,7 @@ function BootScreen() {
     return (
       <div className="boot-screen">
         <span className="brand-mark">N</span>
-        <p className="brand-name">NEXO</p>
+        <p className="brand-name">NURU</p>
         <p>{restoreError}</p>
         <Button onClick={retryRestore}>Retry</Button>
       </div>

@@ -17,6 +17,7 @@ import { isValidLatLng } from '../../maps/types'
 import { usePassenger } from '../../passenger/usePassenger'
 import type { FareQuote, RideCreate } from '../../types/ride'
 import { formatCurrency, formatKm } from '../../utils/format'
+import { PaymentMethod } from '../../types/payment'
 
 type RideForm = {
   pickup_location: string
@@ -144,6 +145,9 @@ export function RequestRidePage() {
   const [quote, setQuote] = useState<FareQuote | null>(null)
   const [quoteBusy, setQuoteBusy] = useState(false)
   const [selectedOffer, setSelectedOffer] = useState<number | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'online_card'>(
+    PaymentMethod.CASH,
+  )
 
   const canSubmit = useMemo(
   () =>
@@ -254,7 +258,10 @@ void quoteFare({
     setErrors(result.errors)
     if (!result.payload) return
     try {
-      const ride = await requestRide(result.payload)
+      const ride = await requestRide({
+        ...result.payload,
+        payment_method: paymentMethod,
+      })
       navigate(`/passenger/ride/${ride.id}`)
     } catch {
       // Layout shows the API error.
@@ -275,11 +282,11 @@ void quoteFare({
 
   return (
     <Card>
-      <p className="eyebrow">NEXO · Gaborone</p>
+      <p className="eyebrow">NURU · Gaborone</p>
       <h2>Request a ride</h2>
       <p className="muted">
-        Set pickup and destination. NEXO estimates trip distance and recommends
-        a cash fare. You can offer the recommended amount or more.
+        Set pickup and destination. NURU estimates trip distance and recommends
+        a fare. You can offer the recommended amount or more.
       </p>
       <div className="map-toolbar">
         <Button
@@ -398,7 +405,42 @@ void quoteFare({
         {errors.proposed_fare ? (
           <p className="field-error">{errors.proposed_fare}</p>
         ) : null}
-        <CashPaymentNotice />
+        <div className="stack">
+          <p className="eyebrow">Payment method</p>
+          <div className="field-row">
+            <label className="payment-method-choice">
+              <input
+                type="radio"
+                name="payment_method"
+                value={PaymentMethod.CASH}
+                checked={paymentMethod === PaymentMethod.CASH}
+                onChange={() => setPaymentMethod(PaymentMethod.CASH)}
+                disabled={busy}
+              />{' '}
+              Cash
+            </label>
+            <label className="payment-method-choice">
+              <input
+                type="radio"
+                name="payment_method"
+                value={PaymentMethod.ONLINE_CARD}
+                checked={paymentMethod === PaymentMethod.ONLINE_CARD}
+                onChange={() => setPaymentMethod(PaymentMethod.ONLINE_CARD)}
+                disabled={busy}
+              />{' '}
+              Bank card
+            </label>
+          </div>
+        </div>
+        {paymentMethod === PaymentMethod.CASH ? (
+          <CashPaymentNotice />
+        ) : (
+          <p className="muted">
+            Once a driver confirms the fare, you can pay through DPO's secure
+            hosted card checkout. NURU does not collect or store your card number
+            or CVV.
+          </p>
+        )}
         <div className="btn-row wrap">
           <Button type="submit" busy={busy} disabled={!canSubmit}>
             {busy ? 'Requesting…' : 'Request ride'}

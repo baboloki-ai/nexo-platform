@@ -413,3 +413,39 @@ def test_unauthorized_passenger_socket_does_not_receive_events(
         )
         assert event["event"] == "driver_location"
         assert event["driver_id"] == 2
+@pytest.mark.parametrize("recipient", ["driver", "passenger"])
+def test_websocket_send_timeout_disconnects_slow_connection(
+    recipient, monkeypatch
+):
+    from app.websocket.manager import ConnectionManager
+
+    class SlowWebSocket:
+        async def send_json(self, message):
+            await asyncio.sleep(1)
+
+    async def run_test():
+        connection_manager = ConnectionManager()
+        websocket = SlowWebSocket()
+        recipient_id = 123
+
+        monkeypatch.setattr(
+            "app.websocket.manager.config.WEBSOCKET_SEND_TIMEOUT_SECONDS",
+            0.01,
+        )
+
+        if recipient == "driver":
+            connection_manager.driver_connections[recipient_id] = websocket
+            result = await connection_manager.send_to_driver(
+                recipient_id, {"event": "test"}
+            )
+            assert recipient_id not in connection_manager.driver_connections
+        else:
+            connection_manager.passenger_connections[recipient_id] = websocket
+            result = await connection_manager.send_to_passenger(
+                recipient_id, {"event": "test"}
+            )
+            assert recipient_id not in connection_manager.passenger_connections
+
+        assert result is False
+
+    asyncio.run(run_test())

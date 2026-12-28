@@ -108,7 +108,14 @@ class Payment(Base):
         String,
         nullable=True,
     )
-
+    reconciliation_claim_token = Column(
+        String(36),
+        nullable=True,
+    )
+    reconciliation_claimed_until = Column(
+        DateTime,
+        nullable=True,
+    )
     cash_confirmed_at = Column(DateTime, nullable=True)
     cash_confirmed_by_user_id = Column(
         Integer,

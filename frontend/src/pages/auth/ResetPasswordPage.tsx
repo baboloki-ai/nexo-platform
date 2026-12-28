@@ -56,10 +56,10 @@ export function ResetPasswordPage() {
         <div className="auth-brand-panel-inner">
           <span className="auth-hero-mark">N</span>
           <div className="auth-brand-copyblock">
-            <p className="auth-hero-name">NEXO</p>
+            <p className="auth-hero-name">NURU</p>
             <p className="auth-hero-place">Rides in Gaborone</p>
             <p className="auth-hero-copy">
-              Create a new password and get back to your NEXO account.
+              Create a new password and get back to your NURU account.
             </p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export function ResetPasswordPage() {
         <div className="brand-lockup">
           <span className="brand-mark">N</span>
           <div>
-            <p className="brand-name">NEXO</p>
+            <p className="brand-name">NURU</p>
             <p className="brand-sub">Rides in Gaborone</p>
           </div>
         </div>
@@ -78,7 +78,7 @@ export function ResetPasswordPage() {
           <p className="eyebrow">Account recovery</p>
           <h1 className="auth-title">Reset password</h1>
           <p className="muted">
-            Choose a new password for your NEXO account.
+            Choose a new password for your NURU account.
           </p>
         </div>
 

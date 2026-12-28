@@ -90,7 +90,7 @@ export async function apiRequest<T>(
     response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
   } catch {
     throw new ApiError(
-      'Unable to reach NEXO. Check your connection and try again.',
+      'Unable to reach NURU. Check your connection and try again.',
       0,
     )
   }

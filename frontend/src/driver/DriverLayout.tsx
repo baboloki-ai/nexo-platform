@@ -8,7 +8,14 @@ import { DriverProvider } from './DriverContext'
 import { useDriver } from './useDriver'
 
 function DriverShell() {
-  const { socketStatus, error, info, setError, ride } = useDriver()
+  const {
+    socketStatus,
+    error,
+    info,
+    setError,
+    ride,
+    unreadNotificationCount,
+  } = useDriver()
   const assigned =
     ride != null &&
     isActiveRide(ride.status) &&
@@ -26,6 +33,11 @@ function DriverShell() {
           { to: '/driver/demand', label: 'Demand' },
           { to: '/driver/performance', label: 'Performance' },
           { to: '/driver/history', label: 'History' },
+          {
+            to: '/driver/notifications',
+            label: 'Notifications',
+            badge: unreadNotificationCount,
+          },
         ]}
       />
       <main className="page">

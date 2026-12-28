@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, toUserMessage } from '../../api/client'
+import { createDpoCheckout } from '../../api/payments'
 import { reportLostItem } from '../../api/rides'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -33,6 +34,8 @@ import {
   formatPaymentAmount,
   isCashPending,
   isPaymentPaid,
+  PaymentMethod,
+  PaymentStatus,
 } from '../../types/payment'
 
 const SWIPE_AXIS_LOCK_PX = 12
@@ -373,8 +376,30 @@ export function PassengerRidePage() {
   const [lostItemDescription, setLostItemDescription] = useState('')
   const [lostItemSubmitting, setLostItemSubmitting] = useState(false)
   const [lostItemSubmitted, setLostItemSubmitted] = useState(false)
+  const [cardCheckoutBusy, setCardCheckoutBusy] = useState(false)
 
   const ride = rides.find((item) => item.id === rideId) ?? null
+
+  async function onPayByCard() {
+    if (
+      !ride?.payment ||
+      ride.payment.method !== PaymentMethod.ONLINE_CARD ||
+      ride.payment.status !== PaymentStatus.PENDING ||
+      cardCheckoutBusy
+    ) {
+      return
+    }
+
+    setCardCheckoutBusy(true)
+    try {
+      const checkout = await createDpoCheckout(ride.payment.id)
+      window.location.assign(checkout.checkout_url)
+    } catch (err) {
+      setError(toUserMessage(err))
+    } finally {
+      setCardCheckoutBusy(false)
+    }
+  }
 
   const activeRide =
     rides.find(
@@ -541,7 +566,7 @@ export function PassengerRidePage() {
           />
         ) : null}
 
-        <p className="eyebrow">NEXO</p>
+        <p className="eyebrow">NURU</p>
 
         <h2>
           {searching
@@ -575,13 +600,12 @@ export function PassengerRidePage() {
           <p className="muted">
             Drivers can accept this amount or send a
             generated counter-offer. You choose the driver.
-            You can increase or keep this offer. Minimum is
-            P{MIN_PASSENGER_OFFER}. There is no maximum.
+            You can increase or keep this offer. There is no maximum.
           </p>
 
           {ride.recommended_fare != null ? (
             <p className="meta">
-              NEXO recommended{' '}
+              NURU recommended{' '}
               {formatCurrency(ride.recommended_fare)}
 
               {ride.trip_distance_km != null
@@ -627,9 +651,7 @@ export function PassengerRidePage() {
             caption={`Increase from ${formatCurrency(
               ride.passenger_current_offer ??
                 ride.proposed_fare,
-            )} or keep the current offer. Minimum is ${formatCurrency(
-              MIN_PASSENGER_OFFER,
-            )}. There is no maximum.`}
+            )} or keep the current offer. There is no maximum.`}
           />
 
           <div className="btn-row wrap">
@@ -685,7 +707,7 @@ export function PassengerRidePage() {
           ) : (
             <div className="stack">
               <p className="muted">
-                Compare responses and choose a driver. NEXO
+                Compare responses and choose a driver. NURU
                 does not rank or auto-select.
               </p>
 
@@ -1035,7 +1057,7 @@ export function PassengerRidePage() {
               </p>
 
               <p className="muted">
-                Your report has been sent to NEXO and the
+                Your report has been sent to NURU and the
                 driver. We will keep the report associated
                 with this trip.
               </p>
@@ -1141,7 +1163,45 @@ export function PassengerRidePage() {
         </Card>
       ) : null}
 
-      {completed && ride.payment ? (
+      {ride && ride.payment && ride.payment.method === PaymentMethod.ONLINE_CARD ? (
+        <Card>
+          <div className="cash-notice">
+            <p className="eyebrow">Payment</p>
+            <p className="cash-notice-title">
+              Bank card Â· {formatPaymentAmount(ride.payment.amount)}
+            </p>
+            {isPaymentPaid(ride.payment) ? (
+              <p className="muted">Payment received and verified.</p>
+            ) : ride.payment.status === PaymentStatus.PENDING ? (
+              <>
+                <p className="muted">
+                  Complete your payment through DPO's secure hosted checkout.
+                  NURU does not collect or store your card number or CVV.
+                </p>
+                <Button
+                  busy={cardCheckoutBusy}
+                  disabled={cardCheckoutBusy}
+                  onClick={() => void onPayByCard()}
+                >
+                  {cardCheckoutBusy ? 'Opening secure checkoutâ€¦' : 'Pay by bank card'}
+                </Button>
+              </>
+            ) : ride.payment.status === PaymentStatus.PROCESSING ? (
+              <p className="muted">
+                Your secure checkout session is being prepared. Please do not
+                start another payment attempt.
+              </p>
+            ) : (
+              <p className="muted">
+                This payment was not completed. Please contact NURU support for
+                assistance before trying another payment.
+              </p>
+            )}
+          </div>
+        </Card>
+      ) : null}
+
+      {completed && ride.payment?.method === PaymentMethod.CASH ? (
         <Card>
           <div className="cash-notice">
             <p className="eyebrow">Payment</p>

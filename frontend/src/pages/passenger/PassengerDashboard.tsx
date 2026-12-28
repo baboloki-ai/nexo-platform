@@ -48,7 +48,7 @@ export function PassengerDashboard() {
   if (!profile) {
     return (
       <Card>
-        <p className="eyebrow">Welcome to NEXO</p>
+        <p className="eyebrow">Welcome to NURU</p>
         <h2>Create your passenger profile</h2>
         <p className="muted">
           A passenger profile is required before you can request a ride.
@@ -143,8 +143,7 @@ export function PassengerDashboard() {
           <p className="eyebrow">No active ride</p>
           <h2>Where to?</h2>
           <p className="muted">
-            Enter a pickup and destination when you are ready. Payment is cash —
-            pay the driver directly after the trip.
+            Enter a pickup and destination when you are ready. You can choose cash or bank-card payment when requesting your ride.
           </p>
         </Card>
       )}

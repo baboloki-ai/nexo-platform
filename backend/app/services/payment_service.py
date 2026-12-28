@@ -551,17 +551,21 @@ class PaymentService:
                 detail="Payment cannot be confirmed.",
             )
 
-        db.commit()
-        db.refresh(payment)
-        serialized = PaymentService.serialize(payment)
-        if serialized is None:
-            raise HTTPException(status_code=404, detail="Payment not found.")
-        NotificationService.notify_payment_updated(
+        NotificationService.queue_payment_updated(
+            db=db,
             passenger_id=ride.passenger_id,
             driver_id=ride.accepted_driver_id,
             ride_id=ride.id,
             payment_id=payment.id,
-            status=payment.status,
+            status=PaymentStatus.PAID,
         )
+
+        db.commit()
+        db.refresh(payment)
+
+        serialized = PaymentService.serialize(payment)
+        if serialized is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+
         return serialized
 
