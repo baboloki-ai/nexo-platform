@@ -11,6 +11,7 @@ import { ErrorMessage } from '../../components/ErrorMessage'
 import { Input } from '../../components/Input'
 
 export function LoginPage() {
+  
   const { loginWithToken } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -34,7 +35,8 @@ export function LoginPage() {
   }
 
   return (
-    <div className="auth-shell">
+    <div className="auth-shell" data-nuru-theme="midnight">
+            
       <div className="auth-brand-panel" aria-hidden="true">
         <div className="auth-brand-panel-inner">
           <span className="auth-hero-mark">N</span>

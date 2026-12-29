@@ -1,23 +1,38 @@
 :root {
-  color-scheme: dark;
-  --bg: #03060d;
-  --bg-elev: #0c121c;
-  --bg-elev-2: #131c2b;
-  --line: #243044;
-  --text: #f5f8fc;
-  --muted: #8b9bb0;
-  --accent: #2ee6a6;
-  --accent-2: #3d9bff;
-  --danger: #ff6b7a;
-  --warn: #f5c14a;
-  --shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
-  --shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.28);
-  --control-bg: #080e16;
+  color-scheme: light;
+
+  /* NURU Brand Colours */
+  --bg: #F4F8F7;
+  --bg-elev: #FFFFFF;
+  --bg-elev-2: #EDF4F2;
+  --line: #D9E5E1;
+
+  /* Typography */
+  --text: #17324D;
+  --muted: #64748B;
+
+  /* Brand accents */
+  --accent: #0F766E;
+  --accent-2: #F4B942;
+
+  /* Status colours */
+  --danger: #DC3545;
+  --warn: #D99A16;
+
+  /* Shadows */
+  --shadow: 0 20px 50px rgba(23, 50, 77, 0.12);
+  --shadow-soft: 0 8px 24px rgba(23, 50, 77, 0.08);
+
+  /* Form controls */
+  --control-bg: #FFFFFF;
   --control-height: 3rem;
-  --focus-ring: 0 0 0 3px rgba(46, 230, 166, 0.22);
+  --focus-ring: 0 0 0 3px rgba(15, 118, 110, 0.18);
+
+  /* Rounded corners */
   --radius: 20px;
   --radius-sm: 14px;
   --radius-pill: 999px;
+
   font-family: Inter, Segoe UI, system-ui, sans-serif;
   line-height: 1.45;
   font-weight: 400;
@@ -44,14 +59,9 @@ html {
 
 body {
   background:
-    radial-gradient(ellipse 70% 46% at 88% -8%, rgba(46, 230, 166, 0.14), transparent 52%),
-    radial-gradient(ellipse 58% 40% at -6% 18%, rgba(61, 155, 255, 0.12), transparent 48%),
-    radial-gradient(ellipse 50% 28% at 50% 120%, rgba(46, 230, 166, 0.06), transparent 55%),
+    radial-gradient(ellipse 70% 46% at 88% -8%, rgba(15, 118, 110, 0.08), transparent 52%),
+    radial-gradient(ellipse 58% 40% at -6% 18%, rgba(244, 185, 66, 0.07), transparent 48%),
     var(--bg);
-}
-
-::selection {
-  background: rgba(46, 230, 166, 0.28);
   color: var(--text);
 }
 
@@ -61,9 +71,6 @@ a {
   text-underline-offset: 0.18em;
 }
 
-a:hover {
-  color: #6ff0c2;
-}
 
 a:focus-visible {
   outline: 2px solid var(--accent);
@@ -1647,4 +1654,343 @@ th {
     transform: none !important;
     transition: none;
   }
+}
+/* =====================================
+   NURU PREMIUM LIGHT AUTHENTICATION THEME
+   ===================================== */
+
+.auth-shell {
+  background: #F4F8F7;
+}
+
+.auth-card {
+  background: #FFFFFF !important;
+  border: 1px solid #D9E5E1 !important;
+  box-shadow: 0 24px 60px rgba(23, 50, 77, 0.12) !important;
+  color: #17324D;
+}
+
+.auth-intro h2,
+.auth-title {
+  color: #17324D;
+}
+
+.auth-intro .muted {
+  color: #64748B !important;
+}
+
+.auth-card label {
+  color: #334155;
+}
+
+.auth-card input:not([type='radio']):not([type='checkbox']) {
+  background: #F8FAFC !important;
+  color: #17324D !important;
+  border: 1px solid #CBD5E1;
+}
+
+.auth-card input:not([type='radio']):not([type='checkbox']):hover {
+  background: #FFFFFF !important;
+  border-color: #0F766E;
+}
+
+.auth-card input:not([type='radio']):not([type='checkbox']):focus {
+  background: #FFFFFF !important;
+  border-color: #0F766E;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15) !important;
+}
+
+.auth-card .btn-primary {
+  background: #0F766E;
+  color: #FFFFFF;
+  box-shadow: 0 10px 24px rgba(15, 118, 110, 0.2);
+}
+
+.auth-card .btn-primary:not(:disabled):hover {
+  background: #0B5F59;
+}
+
+.auth-footer {
+  border-top-color: #D9E5E1;
+  color: #64748B;
+}
+
+.auth-footer a {
+  color: #0F766E;
+}
+
+.auth-brand-panel {
+  border-right-color: #D9E5E1 !important;
+}
+
+.auth-hero-name {
+  color: #17324D;
+}
+
+.auth-hero-place {
+  color: #0F766E !important;
+}
+
+.auth-hero-copy {
+  color: #64748B !important;
+}
+
+@media (min-width: 960px) {
+  .auth-shell {
+    background: linear-gradient(135deg, #F4F8F7 0%, #EAF3F0 100%) !important;
+  }
+
+  .auth-brand-panel {
+    background: transparent;
+  }
+}
+/* =====================================
+   NURU SIGNATURE DESIGN - VERSION 2
+   ===================================== */
+
+@media (min-width: 960px) {
+  .auth-shell {
+    background: #F7FAF9 !important;
+  }
+
+  .auth-brand-panel {
+    background:
+      radial-gradient(circle at 85% 15%, rgba(45, 212, 191, 0.22), transparent 35%),
+      linear-gradient(145deg, #102A43 0%, #123C50 55%, #0F766E 100%) !important;
+    border-right: none !important;
+  }
+
+  .auth-brand-panel::before {
+    border-color: rgba(255, 255, 255, 0.16) !important;
+  }
+
+  .auth-brand-panel::after {
+    background: #F4B942 !important;
+    box-shadow: 0 0 24px rgba(244, 185, 66, 0.5);
+  }
+
+  .auth-hero-name {
+    color: #FFFFFF !important;
+    letter-spacing: 0.24em;
+  }
+
+  .auth-hero-place {
+    color: #5EEAD4 !important;
+  }
+
+  .auth-hero-copy {
+    color: #D4E2EB !important;
+  }
+
+  .auth-hero-mark {
+    box-shadow:
+      0 18px 40px rgba(45, 212, 191, 0.25),
+      0 0 0 7px rgba(255, 255, 255, 0.08) !important;
+  }
+}
+/* =========================================
+   NURU INTERNATIONAL MOBILITY BRAND
+   PREMIUM NAVY / COBALT / GOLD
+   ========================================= */
+
+:root {
+  color-scheme: light;
+
+  --bg: #F5F8FF;
+  --bg-elev: #FFFFFF;
+  --bg-elev-2: #EDF2FC;
+  --line: #DCE4F2;
+
+  --text: #101B35;
+  --muted: #64748B;
+
+  --accent: #315CFF;
+  --accent-2: #F2B84B;
+
+  --danger: #DC3545;
+  --warn: #D99A16;
+
+  --control-bg: #FFFFFF;
+  --focus-ring: 0 0 0 3px rgba(49, 92, 255, 0.16);
+
+  --shadow: 0 24px 60px rgba(16, 27, 53, 0.10);
+  --shadow-soft: 0 10px 30px rgba(16, 27, 53, 0.07);
+}
+
+body {
+  background: #F5F8FF;
+  color: #101B35;
+}
+
+a {
+  color: #315CFF;
+}
+
+a:hover {
+  color: #2147D6;
+}
+
+/* PREMIUM LOGIN EXPERIENCE */
+
+.auth-card {
+  background: #FFFFFF !important;
+  border: 1px solid #DCE4F2 !important;
+  color: #101B35 !important;
+  box-shadow: 0 25px 70px rgba(16, 27, 53, 0.10) !important;
+}
+
+.auth-shell {
+  background: #F5F8FF !important;
+}
+
+@media (min-width: 960px) {
+  .auth-shell {
+    background: #F5F8FF !important;
+  }
+
+  .auth-brand-panel {
+    background:
+      radial-gradient(circle at 85% 15%, rgba(49, 92, 255, 0.32), transparent 38%),
+      linear-gradient(145deg, #101B35 0%, #172B55 55%, #2448A5 100%) !important;
+  }
+
+  .auth-hero-name {
+    color: #FFFFFF !important;
+  }
+
+  .auth-hero-place {
+    color: #AFC4FF !important;
+  }
+
+  .auth-hero-copy {
+    color: #D5DDF0 !important;
+  }
+}
+
+/* NURU LOGO */
+
+.auth-hero-mark,
+.auth-card .brand-mark {
+  background: linear-gradient(145deg, #315CFF 0%, #183BBA 70%, #F2B84B 100%) !important;
+}
+
+/* PRIMARY ACTIONS */
+
+.auth-card .btn-primary {
+  background: #315CFF !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 12px 28px rgba(49, 92, 255, 0.22) !important;
+}
+
+.auth-card .btn-primary:not(:disabled):hover {
+  background: #2147D6 !important;
+}
+/* ==========================================
+   NURU SIGNATURE IDENTITY — ROYAL EDITION
+   ========================================== */
+
+:root {
+  --bg: #FAFBFE;
+  --bg-elev: #FFFFFF;
+  --bg-elev-2: #F1F4FA;
+  --line: #E1E6F0;
+
+  --text: #0B1428;
+  --muted: #647089;
+
+  --accent: #2949C7;
+  --accent-2: #D8B56D;
+
+  --control-bg: #FFFFFF;
+  --focus-ring: 0 0 0 3px rgba(41, 73, 199, 0.16);
+
+  --shadow: 0 24px 60px rgba(11, 20, 40, 0.12);
+  --shadow-soft: 0 10px 30px rgba(11, 20, 40, 0.07);
+}
+
+body {
+  background: #FAFBFE;
+  color: #0B1428;
+}
+
+@media (min-width: 960px) {
+  .auth-brand-panel {
+    background:
+      radial-gradient(
+        circle at 85% 18%,
+        rgba(66, 99, 235, 0.24),
+        transparent 38%
+      ),
+      linear-gradient(
+        145deg,
+        #0B1428 0%,
+        #14254B 58%,
+        #203B79 100%
+      ) !important;
+  }
+}
+
+/* NURU Logo */
+
+.auth-hero-mark,
+.auth-card .brand-mark {
+  background: linear-gradient(
+    145deg,
+    #4263EB 0%,
+    #2949C7 65%,
+    #D8B56D 100%
+  ) !important;
+
+  box-shadow:
+    0 12px 30px rgba(41, 73, 199, 0.24),
+    0 0 0 5px rgba(216, 181, 109, 0.12) !important;
+}
+
+/* Branding */
+
+.auth-hero-name {
+  color: #FFFFFF !important;
+}
+
+.auth-hero-place {
+  color: #D8B56D !important;
+}
+
+.auth-hero-copy {
+  color: #DCE4F5 !important;
+}
+
+/* Login Card */
+
+.auth-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E1E6F0 !important;
+  box-shadow: 0 28px 75px rgba(11, 20, 40, 0.11) !important;
+}
+
+/* Login Button */
+
+.auth-card .btn-primary {
+  background: linear-gradient(
+    110deg,
+    #2949C7,
+    #4263EB
+  ) !important;
+
+  color: #FFFFFF !important;
+  box-shadow: 0 12px 28px rgba(41, 73, 199, 0.22) !important;
+}
+
+.auth-card .btn-primary:not(:disabled):hover {
+  background: #203BA8 !important;
+}
+
+/* Gold finishing accent */
+
+.auth-card::before {
+  background: linear-gradient(
+    90deg,
+    #2949C7,
+    #D8B56D
+  ) !important;
 }
