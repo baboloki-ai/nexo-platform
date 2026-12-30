@@ -44,6 +44,7 @@ VAPID_CLAIM_EMAIL = (
 ).strip()
 
 # Password-reset email delivery.
+BREVO_API_KEY = (os.getenv("BREVO_API_KEY") or "").strip() or None
 SMTP_HOST = (os.getenv("SMTP_HOST") or "").strip() or None
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USERNAME = (os.getenv("SMTP_USERNAME") or "").strip() or None
