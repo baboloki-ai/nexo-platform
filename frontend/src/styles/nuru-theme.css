@@ -1,65 +1,20 @@
 /* ==========================================
-   NURU � THREE BRAND PALETTE COMPARISON
+   NURU — APPROVED BRAND PALETTE
+   MIDNIGHT BLUE & COPPER
    ========================================== */
 
 .auth-shell {
-  --brand-primary: #171827;
-  --brand-secondary: #C7F36B;
-  --brand-background: #F7F8F5;
-  --brand-surface: #FFFFFF;
-  --brand-text: #171827;
-  --brand-muted: #697386;
-  --brand-border: #E4E5E8;
-  --brand-button-text: #FFFFFF;
-  --brand-focus: rgba(199, 243, 107, 0.20);
-  --brand-glow: rgba(199, 243, 107, 0.18);
-}
-
-/* OPTION A � OBSIDIAN & ELECTRIC LIME */
-
-.auth-shell[data-nuru-theme="obsidian"] {
-  --brand-primary: #171827;
-  --brand-secondary: #C7F36B;
-  --brand-background: #F7F8F5;
-  --brand-surface: #FFFFFF;
-  --brand-text: #171827;
-  --brand-muted: #697386;
-  --brand-border: #E4E5E8;
-  --brand-button-text: #171827;
-  --brand-focus: rgba(199, 243, 107, 0.20);
-  --brand-glow: rgba(199, 243, 107, 0.18);
-}
-
-/* OPTION B � MIDNIGHT BLUE & COPPER */
-
-.auth-shell[data-nuru-theme="midnight"] {
   --brand-primary: #101D35;
   --brand-secondary: #D97745;
   --brand-background: #FAF8F4;
   --brand-surface: #FFFFFF;
   --brand-text: #17243A;
-  --brand-muted: #718096;
-  --brand-border: #E7E2DC;
+  --brand-muted: #526174;
+  --brand-border: #D6D1C9;
   --brand-button-text: #FFFFFF;
-  --brand-focus: rgba(217, 119, 69, 0.18);
-  --brand-glow: rgba(217, 119, 69, 0.20);
+  --brand-focus: rgba(217, 119, 69, 0.25);
+  --brand-glow: rgba(217, 119, 69, 0.15);
 }
-
-/* OPTION C � DEEP EMERALD & CHAMPAGNE */
-
-.auth-shell[data-nuru-theme="emerald"] {
-  --brand-primary: #064E45;
-  --brand-secondary: #D9B978;
-  --brand-background: #FAF9F4;
-  --brand-surface: #FFFFFF;
-  --brand-text: #202B2A;
-  --brand-muted: #718078;
-  --brand-border: #E7E5DC;
-  --brand-button-text: #FFFFFF;
-  --brand-focus: rgba(217, 185, 120, 0.20);
-  --brand-glow: rgba(217, 185, 120, 0.18);
-}
-
 /* SHARED AUTHENTICATION DESIGN */
 
 .auth-shell {
@@ -156,4 +111,276 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible {
   outline-color: var(--brand-secondary);
+}
+/* ==========================================
+   NURU APPLICATION-WIDE BRAND IDENTITY
+   MIDNIGHT BLUE & COPPER
+   ========================================== */
+
+:root {
+  --bg: #FAF8F4;
+  --bg-elev: #FFFFFF;
+  --bg-elev-2: #F1EEE8;
+  --line: #E7E2DC;
+
+  --text: #17243A;
+  --muted: #718096;
+
+  --accent: #101D35;
+  --accent-2: #D97745;
+
+  --control-bg: #FFFFFF;
+  --focus-ring: 0 0 0 3px rgba(217, 119, 69, 0.18);
+
+  --shadow: 0 20px 50px rgba(16, 29, 53, 0.09);
+  --shadow-soft: 0 8px 26px rgba(16, 29, 53, 0.06);
+}
+
+/* PAGE BACKGROUND */
+
+body,
+.app-shell {
+  background: #FAF8F4 !important;
+  color: #17243A;
+}
+
+/* MAIN NAVIGATION */
+
+.app-header {
+  background: #101D35 !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 8px 28px rgba(16, 29, 53, 0.14);
+}
+
+.app-header .brand-name {
+  color: #FFFFFF !important;
+}
+
+.app-header .brand-sub {
+  color: #D97745 !important;
+}
+
+.app-header .brand-mark {
+  background: linear-gradient(145deg, #D97745, #B95E32) !important;
+  color: #FFFFFF !important;
+}
+
+/* NAVIGATION LINKS */
+
+.app-header .nav-link {
+  color: #D7DFEA !important;
+}
+
+.app-header .nav-link:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #FFFFFF !important;
+}
+
+.app-header .nav-link.is-active {
+  background: #D97745 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+
+/* USER INFORMATION */
+
+.app-header .user-chip strong {
+  color: #FFFFFF !important;
+}
+
+.app-header .user-chip span {
+  color: #B9C4D3 !important;
+}
+
+/* CONTENT CARDS */
+
+.app-shell .card {
+  background: #FFFFFF !important;
+  border: 1px solid #E7E2DC !important;
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgba(16, 29, 53, 0.06);
+}
+
+/* PRIMARY ACTIONS */
+
+.app-shell .btn-primary {
+  background: #101D35 !important;
+  color: #FFFFFF !important;
+  border: none;
+}
+
+.app-shell .btn-primary:hover {
+  background: #D97745 !important;
+  color: #FFFFFF !important;
+}
+
+/* SECONDARY ACTIONS */
+
+.app-shell .btn-ghost {
+  color: #101D35 !important;
+  border-color: #D97745 !important;
+}
+
+/* SECTION HEADINGS */
+
+.app-shell h1,
+.app-shell h2,
+.app-shell h3 {
+  color: #101D35;
+}
+
+/* IMPORTANT LABELS */
+
+.app-shell .eyebrow {
+  color: #D97745 !important;
+}
+
+/* INPUTS */
+
+.app-shell input,
+.app-shell select,
+.app-shell textarea {
+  background: #FFFFFF !important;
+  color: #17243A !important;
+  border-color: #E7E2DC !important;
+}
+
+.app-shell input:focus,
+.app-shell select:focus,
+.app-shell textarea:focus {
+  border-color: #D97745 !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 69, 0.15) !important;
+}
+/* NURU LOGIN — TYPOGRAPHY REFINEMENT */
+
+.auth-card .auth-intro .muted {
+  color: #17243A !important;
+  font-weight: 600 !important;
+  font-size: 0.96rem;
+}
+
+.auth-card label {
+  color: #101D35 !important;
+  font-weight: 700 !important;
+}
+
+.auth-card .auth-forgot-link a {
+  color: #101D35 !important;
+  font-weight: 700 !important;
+  text-decoration: none;
+}
+
+.auth-card .auth-forgot-link a:hover {
+  color: #D97745 !important;
+  text-decoration: underline;
+}
+
+.auth-card .auth-footer {
+  color: #17243A !important;
+  font-weight: 600 !important;
+}
+
+.auth-card .auth-footer a {
+  color: #D97745 !important;
+  font-weight: 700 !important;
+}
+/* NURU — BRAND SUBTITLE EMPHASIS */
+
+.auth-card .brand-sub {
+  color: #D97745 !important;
+  font-weight: 700 !important;
+  font-size: 0.9rem;
+}
+
+.auth-brand-panel .auth-hero-place {
+  color: #D97745 !important;
+  font-weight: 800 !important;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+/* ==========================================
+   NURU — APPLICATION TYPOGRAPHY & READABILITY
+   ========================================== */
+
+/* Main headings */
+.app-shell h1,
+.app-shell h2,
+.app-shell h3,
+.app-shell h4 {
+  color: #101D35 !important;
+  font-weight: 750 !important;
+}
+
+/* General paragraph text */
+.app-shell p {
+  color: #344256;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+/* Supporting and muted information */
+.app-shell .muted,
+.app-shell small {
+  color: #526174 !important;
+  font-weight: 500 !important;
+}
+
+/* Section labels */
+.app-shell .eyebrow {
+  color: #B95E32 !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.09em;
+}
+
+/* Form labels */
+.app-shell label {
+  color: #101D35 !important;
+  font-weight: 750 !important;
+}
+
+/* Information labels */
+.app-shell dt {
+  color: #526174 !important;
+  font-weight: 600 !important;
+}
+
+/* Information values */
+.app-shell dd {
+  color: #17243A !important;
+  font-weight: 650 !important;
+}
+
+/* Navigation */
+.app-header .nav-link {
+  font-weight: 700 !important;
+}
+
+/* Buttons */
+.app-shell button,
+.app-shell .btn {
+  font-weight: 700 !important;
+}
+
+/* User information */
+.app-header .user-chip strong {
+  font-weight: 800 !important;
+}
+
+.app-header .user-chip span {
+  color: #D7DFEA !important;
+  font-weight: 500 !important;
+}
+/* NURU HEADER LOGOUT BUTTON */
+
+.app-header .header-logout {
+  color: #FFFFFF !important;
+  background: transparent !important;
+  border: 1px solid #D97745 !important;
+  font-weight: 700 !important;
+}
+
+.app-header .header-logout:hover {
+  background: #D97745 !important;
+  color: #FFFFFF !important;
 }

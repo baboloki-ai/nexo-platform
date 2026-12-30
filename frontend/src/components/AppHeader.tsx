@@ -66,7 +66,7 @@ export function AppHeader({
             <span>{user.email}</span>
           </div>
         ) : null}
-        <Button variant="ghost" onClick={logout}>
+        <Button variant="ghost" className="header-logout" onClick={logout}>
           Log out
         </Button>
       </div>
